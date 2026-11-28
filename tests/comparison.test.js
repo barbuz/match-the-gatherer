@@ -5,6 +5,7 @@ import {
   compareCards,
   parseOracleText,
   stripReminderText,
+  colorTokens,
 } from '../src/lib/game/comparison.js';
 
 function makeCard(overrides = {}) {
@@ -789,6 +790,48 @@ describe('compareCards — layout', () => {
       { sep: true, text: '//' },
       { text: 'U', status: 'correct' },
     ]);
+  });
+
+  it('a mixed-face card is colorless and colored at once (Scryfall c: semantics)', () => {
+    const elbrus = makeCard({
+      name: 'Elbrus, the Binding Blade // Withengar Unbound',
+      layout: 'transform',
+      colors: undefined,
+      card_faces: [
+        { name: 'Elbrus, the Binding Blade', colors: [], type_line: 'Legendary Artifact — Equipment' },
+        { name: 'Withengar Unbound', colors: ['B'], type_line: 'Legendary Creature — Demon' },
+      ],
+      power: undefined,
+      toughness: undefined,
+    });
+    expect(new Set(colorTokens(elbrus))).toEqual(new Set(['colorless', 'B']));
+
+    // A colorless guess sees the target's colorless face as a match.
+    const vsColorlessGuess = byKey(compareCards(makeCard({ name: 'G', colors: [] }), elbrus), 'colors');
+    expect(vsColorlessGuess.segments).toEqual([{ text: 'colorless', status: 'correct' }]);
+
+    // The mixed-face guess renders per face: colorless // B.
+    const vsColorlessTarget = byKey(compareCards(elbrus, makeCard({ name: 'T', colors: [] })), 'colors');
+    expect(vsColorlessTarget.segments).toEqual([
+      { text: 'colorless', status: 'correct' },
+      { sep: true, text: '//' },
+      { text: 'B', status: 'wrong' },
+    ]);
+  });
+
+  it('faces that omit `colors` inherit the card-level set (never colorless)', () => {
+    const adventure = makeCard({
+      name: 'Twinmaw Stormbrood // Charring Bite',
+      layout: 'adventure',
+      colors: ['W'],
+      card_faces: [
+        { name: 'Twinmaw Stormbrood', type_line: 'Creature — Dragon' },
+        { name: 'Charring Bite', type_line: 'Sorcery — Omen' },
+      ],
+      power: undefined,
+      toughness: undefined,
+    });
+    expect(colorTokens(adventure)).toEqual(['W']);
   });
 
   it('type row phrases per-face type lines with a // separator', () => {

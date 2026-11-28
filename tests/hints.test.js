@@ -117,10 +117,30 @@ describe('gatherHints', () => {
       makeCard({ name: 'T', colors: [], type_line: '', oracle_text: '', power: undefined, toughness: undefined, loyalty: undefined }),
     );
     const hints = gatherHints([bothEmpty]);
-    expect(hints.filter((h) => h.kind === 'color')).toHaveLength(0);
+    // Colorless is a real token under Scryfall's per-face `c:` semantics, so
+    // the colors row contributes exactly one positive `c:colorless` clause.
+    expect(hints.filter((h) => h.kind === 'color')).toEqual([
+      { kind: 'color', value: 'colorless', negated: false },
+    ]);
     expect(hints.filter((h) => h.kind === 'type')).toHaveLength(0);
     expect(hints.filter((h) => h.kind === 'oracle')).toHaveLength(0);
     expect(hints.some((h) => h.kind === 'defense')).toBe(false);
+  });
+
+  it('emits c:colorless for a colorless match and -c:colorless when the target has a color', () => {
+    const positive = gatherHints([
+      guessEntry(makeCard({ name: 'A', colors: [] }), makeCard({ name: 'T', colors: [] })),
+    ]);
+    expect(positive).toContainEqual({ kind: 'color', value: 'colorless', negated: false });
+    expect(hintToClause({ kind: 'color', value: 'colorless', negated: false })).toBe('c:colorless');
+    expect(buildScryfallQuery(positive)).toContain('c:colorless');
+
+    const negative = gatherHints([
+      guessEntry(makeCard({ name: 'A', colors: [] }), makeCard({ name: 'T', colors: ['R', 'U'] })),
+    ]);
+    expect(negative).toContainEqual({ kind: 'color', value: 'colorless', negated: true });
+    expect(hintToClause({ kind: 'color', value: 'colorless', negated: true })).toBe('-c:colorless');
+    expect(buildScryfallQuery(negative)).toContain('-c:colorless');
   });
 
   it('emits a positive rarity hint bila fully matched rarity line', () => {

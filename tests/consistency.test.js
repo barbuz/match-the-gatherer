@@ -43,6 +43,15 @@ describe('findGuessConflicts — excluded (guess carries a ruled-out value)', ()
     expect(kindOf({ kind: 'keyword', value: 'flying', negated: true }, card({ oracle_text: 'Vigilance', keywords: ['Vigilance'] }))).toBe(null);
   });
 
+  it('flags the colorless token in both directions', () => {
+    // Positive `c:colorless` clue: a colored guess misses it.
+    expect(kindOf({ kind: 'color', value: 'colorless' }, card({ colors: ['R'] }))).toBe('missing');
+    expect(kindOf({ kind: 'color', value: 'colorless' }, card({ colors: [] }))).toBe(null);
+    // Negative `-c:colorless` clue (the target has a color): a colorless guess breaks it.
+    expect(kindOf({ kind: 'color', value: 'colorless', negated: true }, card({ colors: [] }))).toBe('excluded');
+    expect(kindOf({ kind: 'color', value: 'colorless', negated: true }, card({ colors: ['R'] }))).toBe(null);
+  });
+
   it('flags an excluded oracle token by case-insensitive substring', () => {
     const hint = { kind: 'oracle', value: 'Draw a card', negated: true };
     expect(kindOf(hint, card({ oracle_text: 'Draw a card.' }))).toBe('excluded');
