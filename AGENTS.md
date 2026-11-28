@@ -31,14 +31,9 @@ against production. Point the app at a local mock instead:
      printing — but the app itself never uses `named`.)
 3. Open the mock origin in the browser and play. Confirm counts, endgame
    summary, and — on reload of a finished game — a `GET /api/stats/<date>` read
-   (not another `POST`).
-4. To inspect an **already-played** board (e.g. the token-level mistake marks)
-   without typing six guesses, open `http://127.0.0.1:<port>/mock/played` (also
-   linked from the control page). It computes each guess's `compareCards`
-   results with the real `src/lib/game/comparison.js`, then writes the finished
-   game + `mtg:stats` into this origin's IndexedDB and reloads the game. The
-   seeded match is a six-guess Sol Ring win whose five wrong guesses each
-   contradict the revealed `Artifact` clue.
+   (not another `POST`). The mock ships **no pre-seeded match**: a board state
+   you want to inspect (endgame marks, a date bound being broken, …) is reached
+   by playing the guesses that produce it.
 
 Pitfalls that make this silently lie:
 - **Serve the app from the mock origin itself**, not the dev/preview origin.
@@ -50,9 +45,8 @@ Pitfalls that make this silently lie:
   the page can run the *previous* build (e.g. the production API) while you think
   you're testing the mock. Confirm by reading the mock's request log, not the UI.
 - The mock origin has no prior SW/cache, so a fresh origin is the cleanest.
-  **Restart the mock** after editing `src/lib/game/*` — `/mock/played` computes its
-  guesses' `compareCards` results with the module it imported at startup, so a
-  running server keeps serving rows built by the old code.
+  **Restart the mock** after editing the API the script reproduces (it reads
+  cards/caches at startup) rather than after every UI change.
 
 ## Key facts
 
