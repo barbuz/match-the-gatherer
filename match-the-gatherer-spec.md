@@ -21,7 +21,7 @@ the single tunable constant) to identify the target card.
 | Property | Notes |
 |---|---|
 | Mana cost & mana value | |
-| Color | |
+| Color identity | |
 | Type | |
 | Supertypes | |
 | Subtypes | |
@@ -38,9 +38,9 @@ the single tunable constant) to identify the target card.
 
 ### Comparison specifics
 - **Mana cost**: three possible outcomes per guess — exact mana cost match, mana value match only (cost differs), or no match.
-- **Color**: compares the card's actual color (not color identity).
+- **Color identity**: compares the card-level Commander color identity (`color_identity`), not per-face `colors`. It is a single set; an empty identity is `colorless`.
 - **Type**: supertype/type/subtype are compared as separate line items, consistent with how Scryfall models `type_line`.
-- **Multi-faced cards**: a double-faced guess's per-face values are phrased in order with a `//` separator, for the mana cost, color, type line, P/T, Keywords and Oracle text rows alike. In the (wrapping) Oracle text row the separator sits on its own line between the faces.
+- **Multi-faced cards**: a double-faced guess's per-face values are phrased in order with a `//` separator, for the mana cost, type line, P/T, Keywords and Oracle text rows alike. Color identity is card-level, so it is never split per face. In the (wrapping) Oracle text row the separator sits on its own line between the faces.
 - **Otags**: all otags are used for the comparison (no cap for now).
 
 ### Pre-revealed clue
@@ -62,7 +62,7 @@ the single tunable constant) to identify the target card.
   rule below — including the **first** guess, which is otherwise never judged.
 
 ### Feedback rules
-- **Anti-leak rendering**: unlike the fixed property list (mana, color, type, etc.), the guessed card drives which rows appear: a property absent on the guessed card renders no row (e.g. a non-creature guess shows no P/T row; a keyword-less guess shows no Keywords row), so an absent property never leaks thatthe target has it.
+- **Anti-leak rendering**: unlike the fixed property list (mana, color identity, type, etc.), the guessed card drives which rows appear: a property absent on the guessed card renders no row (e.g. a non-creature guess shows no P/T row; a keyword-less guess shows no Keywords row), so an absent property never leaks thatthe target has it.
 - **Fully correct property** (e.g., exact type match, exact power/toughness match): show the correct value, highlighted.
 - **Partially correct property** (e.g., 2 of 3 subtypes match, some otags match): show the matching values first, then the non-matching values, with clear visual distinction between the two groups.
 - **Fully incorrect property**: show the (incorrect) guessed values, visually marked as wrong.
@@ -164,7 +164,7 @@ Total cost per player per day: **2 backend requests** in the common path (one `G
 ## 11. End-of-Game Summary & Sharing
 
 At the end of a **daily** game (win or loss), show a summary that:
-- For each guess, a **weighted per-property similarity** in [0, 1]. Each property is compared on its own scale: the whole type line as one Sørensen–Dice over supertypes, types and subtypes; colors and keywords by Sørensen–Dice set overlap; mana value, power/toughness/loyalty/defense and release date by numeric distance (equal is 1, roughly halving every two points or eight years); mana costs by Sørensen–Dice over the symbol multiset (a light tiebreaker, since the symbols overlap with colors and mana value); oracle text by Sørensen–Dice over the displayed rules clauses — the same clause tokens the Oracle row renders, with reminder text removed and keywords split into their own row; rarity by rank proximity; layout exactly. The weighted mean gives type the most influence; stats and release date next; colors, mana value, keywords and oracle text after those; mana cost, rarity and layout the least. A property is counted when either card has it: a guess missing a property the target has contributes 0 while its weight stays in the denominator, so it is not divided by a smaller total. A property absent from both cards is skipped entirely.
+- For each guess, a **weighted per-property similarity** in [0, 1]. Each property is compared on its own scale: the whole type line as one Sørensen–Dice over supertypes, types and subtypes; color identity and keywords by Sørensen–Dice set overlap; mana value, power/toughness/loyalty/defense and release date by numeric distance (equal is 1, roughly halving every two points or eight years); mana costs by Sørensen–Dice over the symbol multiset (a light tiebreaker, since the symbols overlap with colors and mana value); oracle text by Sørensen–Dice over the displayed rules clauses — the same clause tokens the Oracle row renders, with reminder text removed and keywords split into their own row; rarity by rank proximity; layout exactly. The weighted mean gives type the most influence; stats and release date next; color identity, mana value, keywords and oracle text after those; mana cost, rarity and layout the least. A property is counted when either card has it: a guess missing a property the target has contributes 0 while its weight stays in the denominator, so it is not divided by a smaller total. A property absent from both cards is skipped entirely.
 - A property present on only one card (e.g. a creature's P/T against a spell) contributes 0 rather than being dropped.
 - Converts the continuous score to **six discrete match levels**, labelled as a heat meter — **Cold, Cool, Warm, Hot, Blazing, Matched**: 1 < 0.30, 2 < 0.45, 3 < 0.60, 4 < 0.80, 5 ≥ 0.80. Level 6 is reserved for the answer itself (same oracle id, else same name), so a functional reprint with identical properties still reads 5/6. The feedback card shows the level as a six-block meter plus the tier word (no numeric `N/6`); a lost game's heading reads "Best match: Hot".
 - Renders each guess's level as a **horizontal bar of six emoji blocks**, with one filled block per level and a white empty tail — one row per guess.
@@ -234,7 +234,7 @@ match-the-gatherer/
 │   │   │
 │   │   ├── game/
 │   │   │   ├── dailySeed.js      # §5 — UTC date key + backend-selection reference
-│   │   │   ├── comparison.js     # §3 — per-property comparison rules (mana, color, type, otags…)
+│   │   │   ├── comparison.js     # §3 — per-property comparison rules (mana, color identity, type, otags…)
 │   │   │   ├── scoring.js        # §11 — weighted property similarity → 6 match levels
 │   │   │   ├── countColors.js    # §8/§11 — shared match-count color bands + log scale
 │   │   │   ├── barTarget.js      # §8 — pure chooser for the Hint bar's displayed count

@@ -10,7 +10,7 @@ import {
 } from '../src/lib/game/consistency.js';
 
 function card(overrides = {}) {
-  return {
+  const c = {
     name: 'Test Card',
     oracle_id: 'oracle-1',
     mana_cost: '{1}{R}',
@@ -24,6 +24,8 @@ function card(overrides = {}) {
     rarity: 'common',
     ...overrides,
   };
+  if (c.color_identity === undefined) c.color_identity = c.colors ?? [];
+  return c;
 }
 
 /** Conflict kind (or null) for a single hint against a card. */
@@ -36,20 +38,22 @@ describe('findGuessConflicts — excluded (guess carries a ruled-out value)', ()
     expect(kindOf(hint, card({ type_line: 'Creature — Goblin' }))).toBe(null);
   });
 
-  it('flags an excluded color and an excluded keyword', () => {
-    expect(kindOf({ kind: 'color', value: 'U', negated: true }, card({ colors: ['U'] }))).toBe('excluded');
-    expect(kindOf({ kind: 'color', value: 'U', negated: true }, card({ colors: ['R'] }))).toBe(null);
+  it('flags an excluded color identity and an excluded keyword', () => {
+    expect(kindOf({ kind: 'identity', value: 'u', negated: true, exact: true }, card({ color_identity: ['U'] }))).toBe('excluded');
+    expect(kindOf({ kind: 'identity', value: 'u', negated: true, exact: true }, card({ color_identity: ['R'] }))).toBe(null);
+    // A superset identity is not the excluded exact set.
+    expect(kindOf({ kind: 'identity', value: 'u', negated: true, exact: true }, card({ color_identity: ['U', 'R'] }))).toBe(null);
     expect(kindOf({ kind: 'keyword', value: 'flying', negated: true }, card({ oracle_text: 'Flying', keywords: ['Flying'] }))).toBe('excluded');
     expect(kindOf({ kind: 'keyword', value: 'flying', negated: true }, card({ oracle_text: 'Vigilance', keywords: ['Vigilance'] }))).toBe(null);
   });
 
-  it('flags the colorless token in both directions', () => {
-    // Positive `c:colorless` clue: a colored guess misses it.
-    expect(kindOf({ kind: 'color', value: 'colorless' }, card({ colors: ['R'] }))).toBe('missing');
-    expect(kindOf({ kind: 'color', value: 'colorless' }, card({ colors: [] }))).toBe(null);
-    // Negative `-c:colorless` clue (the target has a color): a colorless guess breaks it.
-    expect(kindOf({ kind: 'color', value: 'colorless', negated: true }, card({ colors: [] }))).toBe('excluded');
-    expect(kindOf({ kind: 'color', value: 'colorless', negated: true }, card({ colors: ['R'] }))).toBe(null);
+  it('flags the colorless identity in both directions', () => {
+    // Positive `id=c` clue: a colored guess misses it.
+    expect(kindOf({ kind: 'identity', value: 'colorless', exact: true }, card({ color_identity: ['R'] }))).toBe('missing');
+    expect(kindOf({ kind: 'identity', value: 'colorless', exact: true }, card({ color_identity: [] }))).toBe(null);
+    // Negative `-id=c` clue (the target has a color): a colorless guess breaks it.
+    expect(kindOf({ kind: 'identity', value: 'colorless', negated: true, exact: true }, card({ color_identity: [] }))).toBe('excluded');
+    expect(kindOf({ kind: 'identity', value: 'colorless', negated: true, exact: true }, card({ color_identity: ['R'] }))).toBe(null);
   });
 
   it('flags an excluded oracle token by case-insensitive substring', () => {
@@ -86,7 +90,11 @@ describe('findGuessConflicts — missing (guess lacks a known target value)', ()
   it('flags a guess that lacks a property the target was shown to have', () => {
     expect(kindOf({ kind: 'type', value: 'Creature' }, card({ type_line: 'Instant' }))).toBe('missing');
     expect(kindOf({ kind: 'type', value: 'Creature' }, card({ type_line: 'Creature — Elf' }))).toBe(null);
-    expect(kindOf({ kind: 'color', value: 'R' }, card({ colors: ['U'] }))).toBe('missing');
+    expect(kindOf({ kind: 'identity', value: 'r', exact: true }, card({ color_identity: ['U'] }))).toBe('missing');
+    // Subset (`id:`) hints: the card's whole identity must lie inside the set.
+    expect(kindOf({ kind: 'identity', value: 'r' }, card({ color_identity: ['U'] }))).toBe('missing');
+    expect(kindOf({ kind: 'identity', value: 'r' }, card({ color_identity: ['R'] }))).toBe(null);
+    expect(kindOf({ kind: 'identity', value: 'r' }, card({ color_identity: ['R', 'U'] }))).toBe('missing');
     expect(kindOf({ kind: 'keyword', value: 'flying' }, card({ oracle_text: 'Vigilance', keywords: ['Vigilance'] }))).toBe('missing');
     expect(kindOf({ kind: 'mana', value: '{2}{R}' }, card({ mana_cost: '{4}{R}' }))).toBe('missing');
     expect(kindOf({ kind: 'manaValue', value: '3' }, card({ cmc: 2 }))).toBe('missing');
@@ -118,6 +126,7 @@ describe('findGuessConflicts — shape and edge cases', () => {
 
   it('maps every hint kind to its comparison row', () => {
     expect(rowForHint({ kind: 'manaValue' })).toBe('mana');
+    expect(rowForHint({ kind: 'identity' })).toBe('identity');
     expect(rowForHint({ kind: 'power' })).toBe('power');
     expect(rowForHint({ kind: 'toughness' })).toBe('toughness');
     expect(rowForHint({ kind: 'oracle' })).toBe('oracle');
@@ -276,11 +285,12 @@ describe('conflictTokens — locate the exact token that broke a clue', () => {
     expect(indices.map((i) => segs[i].text)).toEqual(['Artifact']);
   });
 
-  it('marks the conflicting color letter', () => {
-    const guess = card({ colors: ['U'] });
-    const { indices } = marked(guess, { kind: 'color', value: 'U', negated: true });
-    const segs = compareCards(guess, target).find((r) => r.key === 'colors').segments;
-    expect(indices.map((i) => segs[i].text)).toEqual(['U']);
+  it('marks the identity colors the target lacks', () => {
+    const guess = card({ colors: ['U', 'W'], color_identity: ['U', 'W'] });
+    const { row, indices } = marked(guess, { kind: 'identity', value: 'uw', negated: true, exact: true });
+    expect(row).toBe('identity');
+    const segs = compareCards(guess, target).find((r) => r.key === 'identity').segments;
+    expect(indices.map((i) => segs[i].text)).toEqual(['U', 'W']);
   });
 
   it('marks the conflicting keyword by canonical name', () => {

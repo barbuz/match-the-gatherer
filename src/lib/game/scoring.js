@@ -2,7 +2,7 @@
 
 import {
   NO_MANA_COST,
-  colorTokens,
+  identityTokens,
   keywordTokens,
   manaCostTokens,
   oracleTokens,
@@ -70,11 +70,12 @@ export function levelDescription(level) {
 }
 
 // How much each property contributes to the aggregate. Type carries the most
-// identity; stats and release date narrow it next; colors, mana value, keywords
-// and oracle text follow; mana cost, rarity and layout are light signals.
+// identity; stats and release date narrow it next; color identity, mana value,
+// keywords and oracle text follow; mana cost, rarity and layout are light
+// signals.
 const WEIGHTS = {
   type: 3,
-  colors: 1.5,
+  identity: 1.5,
   manaValue: 1.5,
   manaCost: 1,
   stats: 2,
@@ -130,16 +131,16 @@ function typeScore(guess, target) {
   return diceSet(typeLineWords(guess), typeLineWords(target));
 }
 
-function hasColorField(card) {
-  return card?.colors != null || facesOf(card).some((face) => face.colors != null);
+function hasIdentityField(card) {
+  return card?.color_identity != null;
 }
 
-function colorScore(guess, target) {
-  const guessHas = hasColorField(guess);
-  const targetHas = hasColorField(target);
+function identityScore(guess, target) {
+  const guessHas = hasIdentityField(guess);
+  const targetHas = hasIdentityField(target);
   if (!guessHas && !targetHas) return null;
   if (!guessHas || !targetHas) return 0;
-  return diceSet(setOf(colorTokens(guess)), setOf(colorTokens(target)));
+  return diceSet(setOf(identityTokens(guess)), setOf(identityTokens(target)));
 }
 
 /** Closeness on a numeric axis: 1 at equal, roughly halving every 2 points. */
@@ -251,7 +252,7 @@ function isTarget(guess, target) {
 
 /**
  * Continuous score → discrete level. The thresholds were calibrated against
- * real cards: unrelated pairs land at 1, "same colors and card type" at 2–3,
+ * real cards: unrelated pairs land at 1, "same identity and card type" at 2–3,
  * close creatures at 4, near-reprints at 5, and the answer itself at 6.
  */
 export function levelForScore(ratio) {
@@ -265,8 +266,8 @@ export function levelForScore(ratio) {
 /**
  * Score one guess against the target: a weighted mean of per-property
  * similarities. Unlike the old per-property token Dice, every property is
- * measured on its own scale — the whole type line, colors and keywords by
- * Sørensen–Dice set overlap, numeric values (mana value, P/T, loyalty, date) by
+ * measured on its own scale — the whole type line, color identity and keywords
+ * by Sørensen–Dice set overlap, numeric values (mana value, P/T, loyalty, date) by
  * distance, mana costs by Sørensen–Dice over the symbol multiset (a light
  * tiebreaker), and oracle text by Sørensen–Dice over the displayed rules clauses
  * (the same clause tokens the Oracle row renders).
@@ -282,7 +283,7 @@ export function scoreGuess(guess, target) {
   const t = target ?? {};
   const parts = {
     type: typeScore(g, t),
-    colors: colorScore(g, t),
+    identity: identityScore(g, t),
     manaValue: manaValueScore(g, t),
     manaCost: manaCostScore(g, t),
     stats: statsScore(g, t),

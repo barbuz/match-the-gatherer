@@ -10,9 +10,20 @@
  * printings via not:reprint.
  */
 
-import { statValue } from './comparison.js';
+import { COLORLESS, statValue } from './comparison.js';
 
 const PLACEHOLDER = '—';
+
+/**
+ * Canonical string for a color-identity hint: the sorted colors joined (e.g.
+ * `BGU`), or `colorless` when the identity is empty. Sorting makes the same set
+ * dedupe to one hint regardless of the order Scryfall returned it in; the
+ * Scryfall clause lowercases it later.
+ */
+export function identityString(values) {
+  const sorted = [...new Set((values ?? []).map(String))].sort();
+  return sorted.length > 0 ? sorted.join('') : COLORLESS;
+}
 
 /** Hint-shaped value for a guessed-but-wrong property. */
 function negate(hint) {
@@ -21,7 +32,7 @@ function negate(hint) {
 
 /** '2020-06-01' pushed twice from different guesses must collapse to one. */
 function pushUnique(hints, seen, hint) {
-  const key = `${hint.kind}|${hint.negated ?? false}|${hint.dir ?? ''}|${String(hint.value).toLowerCase()}`;
+  const key = `${hint.kind}|${hint.negated ?? false}|${hint.dir ?? ''}|${hint.exact ?? false}|${String(hint.value).toLowerCase()}`;
   if (!seen.has(key)) {
     seen.add(key);
     hints.push(hint);
@@ -49,12 +60,13 @@ function pushUnique(hints, seen, hint) {
 export function gatherHints(guesses, baseHints = []) {
   // First pass: track which property lines were ever fully matched, so
   // their wrong counterparts elsewhere can be ignored. Exceptions:
-  // `type`, `colors`, `keywords` and `oracle` — all set-valued and compared by
-  // containment, so a "correct" row only proves the guess's tokens are a
+  // `type`, `identity`, `keywords` and `oracle` — all set-valued and compared
+  // by containment, so a "correct" row only proves the guess's tokens are a
   // SUBSET of the target's, never that the sets are equal. Scryfall's `t:`,
-  // `c:`, `kw:` and `o:` are contains-matches with no exact operator, so negated
-  // hints from other guesses stay informative even after a fully-matched row
-  // (e.g. a B,G guess shows a correct colors row against a B,G,U target).
+  // `id:`, `kw:` and `o:` are contains-matches with no exact operator, so
+  // negated hints from other guesses stay informative even after a
+  // fully-matched row (e.g. a B,G guess shows a correct identity row against a
+  // B,G,U target).
 
 
 
@@ -83,7 +95,7 @@ export function gatherHints(guesses, baseHints = []) {
 
   for (const entry of guesses ?? []) {
     for (const r of entry?.results ?? []) {
-      if (fullyMatched.has(r.key) && r.status !== 'correct' && r.key !== 'type' && r.key !== 'colors' && r.key !== 'oracle' && r.key !== 'keywords') continue; // fully matched property: wrong values are irrelevant (except type/colors/oracle/keywords: see above)
+      if (fullyMatched.has(r.key) && r.status !== 'correct' && r.key !== 'type' && r.key !== 'identity' && r.key !== 'oracle' && r.key !== 'keywords') continue; // fully matched property: wrong values are irrelevant (except type/identity/oracle/keywords: see above)
       if (r.absentOnTarget) continue; // guessed-only property: no Scryfall operator for it
       switch (r.key) {
         case 'mana': {
@@ -118,16 +130,20 @@ export function gatherHints(guesses, baseHints = []) {
           }
           break;
         }
-        case 'colors': {
-          // Never pin the exact set with `c=`: a fully matched row only means
-          // every guessed color is on the target, not that they are the only
-          // colors, so `c=` would over-constrain (a B,G row against a B,G,U
-          // target must not exclude U). Emit contains hints per color instead.
-          // `colorless` is an ordinary token under Scryfall's per-face `c:`
-          // semantics (`c:colorless` matches a card with any colorless face),
-          // so it becomes a normal clause too.
-          pushSetValues(r.correct ?? [], 'color');
-          pushSetValues(r.wrong ?? [], 'color', true);
+        case 'identity': {
+          // A wrong identity row means the target's identity is not the guessed
+          // set, so the whole guessed identity can be excluded with an exact
+          // `-id=`. A correct row only proves the guess's identity is a subset
+          // of the target's (the target may have extra colors), so it yields no
+          // hint — pinning `id=` there would over-constrain.
+          if (r.status === 'wrong') {
+            push({
+              kind: 'identity',
+              value: identityString([...(r.correct ?? []), ...(r.wrong ?? [])]),
+              negated: true,
+              exact: true,
+            });
+          }
           break;
         }
         case 'type':
@@ -252,12 +268,17 @@ function quoteIfNeeded(value,) {
 
 /** Build an ANDed clause for one hint; returns null when unexpressible. */
 export function hintToClause(hint,) {
-  const { kind, value, negated = false, dir } = hint;
+  const { kind, value, negated = false, dir, exact = false } = hint;
   switch (kind) {
     case 'type':
       return `${negated ? '-' : ''}t:${quoteIfNeeded(String(value).toLowerCase())}`;
-    case 'color':
-      return `${negated ? '-' : ''}c:${quoteIfNeeded(String(value).toLowerCase())}`;
+    case 'identity': {
+      // `id=` is an exact identity match; `id:` is a subset match. Scryfall's
+      // colorless token is `c`, so an empty identity becomes `id=c`.
+      const colors = String(value).toLowerCase();
+      const normalized = colors === COLORLESS ? 'c' : colors;
+      return `${negated ? '-' : ''}id${exact ? '=' : ':'}${normalized}`;
+    }
     case 'keyword':
       // `kw:` matches by keyword name; values come from `card.keywords` (which
       // Scryfall treats as the keyword vocabulary), so they are valid. Guard the

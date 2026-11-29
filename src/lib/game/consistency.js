@@ -7,12 +7,12 @@
  * exactly the same semantics the Hint button's Scryfall search does:
  *
  * - **excluded** — a hint says the target does *not* have a value (a negated
- *   type/color/keyword/oracle token, an exact mana cost / mana value / stat it
- *   isn't, or a release-date bound it falls on the wrong side of) and the guess
- *   carries that value anyway;
+ *   type/color-identity/keyword/oracle token, an exact mana cost / mana value /
+ *   stat it isn't, or a release-date bound it falls on the wrong side of) and
+ *   the guess carries that value anyway;
  * - **missing** — a hint says the target *does* have a value (a matched type,
- *   color, keyword, oracle token, mana cost/value, stat, layout, rarity or an
- *   exact release date) and the guess lacks it.
+ *   color identity, keyword, oracle token, mana cost/value, stat, layout,
+ *   rarity or an exact release date) and the guess lacks it.
  *
  * Both are derived only from feedback already shown to the player, so flagging
  * them never reveals anything new. The module is DOM-free and unit-testable,
@@ -22,7 +22,7 @@
 
 import {
   typeTokens,
-  colorTokens,
+  identityTokens,
   keywordTokens,
   searchableOracleText,
   manaCostTokens,
@@ -30,6 +30,7 @@ import {
   scalarTokens,
   statValue,
   NO_MANA_COST,
+  COLORLESS,
 } from './comparison.js';
 import { gatherHints } from './hints.js';
 
@@ -43,7 +44,7 @@ import { gatherHints } from './hints.js';
  */
 const MISSING_KINDS = new Set([
   'type',
-  'color',
+  'identity',
   'keyword',
   'mana',
   'manaValue',
@@ -58,7 +59,7 @@ const MISSING_KINDS = new Set([
 /** Row key each hint kind belongs to, so the UI can highlight the offending row. */
 const ROW_OF_KIND = {
   type: 'type',
-  color: 'colors',
+  identity: 'identity',
   keyword: 'keywords',
   oracle: 'oracle',
   mana: 'mana',
@@ -83,9 +84,24 @@ function cardHasType(card, value) {
   return typeTokens(card).some((t) => lower(t) === v);
 }
 
-function cardHasColor(card, value) {
-  const v = lower(value);
-  return colorTokens(card).some((c) => lower(c) === v);
+/** Parse an identity hint value (`bgu`, `colorless`) into a set of colors. */
+function identitySet(value) {
+  const text = lower(value);
+  if (!text || text === COLORLESS) return new Set();
+  return new Set([...text]);
+}
+
+/**
+ * `exact` compares the card's identity with the hinted set; otherwise the hint
+ * is a subset (`id:`) and the card's whole identity must lie inside it.
+ */
+function cardHasIdentity(card, value, exact = false) {
+  const cardSet = new Set(identityTokens(card).map(lower).filter((c) => c !== COLORLESS));
+  const hintSet = identitySet(value);
+  if (exact) {
+    return cardSet.size === hintSet.size && [...cardSet].every((c) => hintSet.has(c));
+  }
+  return [...cardSet].every((c) => hintSet.has(c));
 }
 
 function cardHasKeyword(card, value) {
@@ -127,7 +143,7 @@ function cardHasRarity(card, value) {
  * never "missing", because the exact date is unknown.
  */
 function conflictKindFor(card, hint) {
-  const { kind, value, negated = false, dir } = hint;
+  const { kind, value, negated = false, dir, exact = false } = hint;
   const check = (has) => {
     if (negated) return has ? 'excluded' : null;
     return has || !MISSING_KINDS.has(kind) ? null : 'missing';
@@ -135,8 +151,8 @@ function conflictKindFor(card, hint) {
   switch (kind) {
     case 'type':
       return check(cardHasType(card, value));
-    case 'color':
-      return check(cardHasColor(card, value));
+    case 'identity':
+      return check(cardHasIdentity(card, value, exact));
     case 'keyword':
       return check(cardHasKeyword(card, value));
     case 'oracle':
@@ -205,7 +221,6 @@ function segmentCarriesHint(seg, hint) {
       // the printed span and the canonical name separately.
       return lower(seg.name ?? text) === lower(value);
     case 'type':
-    case 'color':
     case 'oracle':
     case 'layout':
     case 'rarity':
@@ -265,6 +280,14 @@ export function conflictTokens(results, conflicts) {
     const result = (results ?? []).find((r) => r.key === row);
     if (!result) continue;
     const entry = bucket(row);
+    if (hint.kind === 'identity') {
+      // An identity hint is the guess's whole set, so there is no single token
+      // to match: mark every identity color the target lacks.
+      (result.segments ?? []).forEach((seg, i) => {
+        if (seg.status === 'wrong') entry.segments.add(i);
+      });
+      continue;
+    }
     if (hint.kind === 'manaValue') {
       (result.mvValues ?? []).forEach((mv, i) => {
         if (mv.text != null && String(mv.text) === String(hint.value)) entry.mv.add(i);

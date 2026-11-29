@@ -174,7 +174,7 @@ Pitfalls that make this silently lie:
     literal; the keywords row additionally carries `correctNames`/`wrongNames`
     for the hint values (each `kw:` hint also keeps `display`, the printed
     casing, for the feedback chip; the clause uses `value`). `oracle` and
-    `keywords` join `type`/`colors` as
+    `keywords` join `type`/`identity` as
     contains-match exceptions: negated hints survive a fully-matched row. The
     rows render only when the guess has the property (text / any
     `card.keywords` entry), so a text-less or keyword-less target is never leaked. Substring semantics are deliberate:
@@ -202,13 +202,13 @@ Pitfalls that make this silently lie:
   the oracle-text row appears only when the guessed card has text. The share score is
   a **weighted per-property similarity**, not a matched/applicable count:
   `scoring.js scoreGuess(guess, target)` compares each property on its own scale
-  (the whole type line, colors and keywords by Sørensen–Dice set overlap; mana
+  (the whole type line, color identity and keywords by Sørensen–Dice set overlap; mana
   value, power/toughness/loyalty/defense and release date by numeric distance; mana costs by
   Sørensen–Dice over the symbol multiset; oracle text by Sørensen–Dice over the
   displayed rules clauses — the same clause tokens the Oracle row renders, with
   reminder text removed and keywords split into their own row) and takes a
   weighted mean. Type carries the most weight; stats and release date follow;
-  colors, mana value, keywords and oracle text come next; mana cost, rarity and
+  color identity, mana value, keywords and oracle text come next; mana cost, rarity and
   layout are light signals. The type score is one Sørensen–Dice over all
   supertype/type/subtype words, so sharing only `Creature` against
   `Creature — Beast` is 2/5 (0.4), not a 0.6 baseline.
@@ -243,8 +243,8 @@ Pitfalls that make this silently lie:
     that heading. All inputs — guesses, `countMistakes()` and `hintsUsed` — are
     already on screen, so it leaks nothing.
   - The thresholds/weights were calibrated against the full Scryfall oracle-card
-    list: random pairs land around 0.20 (level 1), "same colors only" around 0.34
-    (level 2), "same colors + card type" around 0.50 (level 3), close creatures
+    list: random pairs land around 0.20 (level 1), "same identity only" around 0.34
+    (level 2), "same identity + card type" around 0.50 (level 3), close creatures
     around 0.61 (level 4), near-reprints around 0.77–0.99 (levels 4–5); only the
     answer reaches 6. Retune the thresholds in `levelForScore`/`WEIGHTS`, not the
     UI.
@@ -270,25 +270,19 @@ Pitfalls that make this silently lie:
   exact date, the sentence is dropped altogether — the dashed date chip already
   says it. `noteBold` is what `hints.js` turns into `date<` / `date>`.
 
-- The **Colors** row and `colorTokens()` mirror Scryfall's **per-face** `c:`
-  semantics: `c:X` matches when ANY face has X, and `c:colorless` matches when
-  ANY face has no colors. A face that omits `colors` (the "combined" layouts:
-  split, adventure, flip; some transforming back faces) inherits the card-level
-  set, so `Twinmaw Stormbrood` is `W`, not `colorless`. When no face carries its
-  own `colors`, the row shows that single card-level set once, with **no `//`**;
-  a card-level-empty set still renders the explicit `colorless` token. When all
-  faces are colorless the row shows one `colorless`, never
-  `colorless // colorless`; otherwise each face renders its own set joined by
-  `//` (`Delver of Secrets` → `U // U`), and an explicitly empty face renders
-  `colorless` in place (`Elbrus` → `colorless // B`). A card with one colorless
-  face and one colored face is therefore **both** `colorless` and that color,
-  exactly as `c:colorless` and `c:b` both match it. `colorTokens()` feeds the
-  row, the hints and the match score, so all three agree; the hints emit
-  `c:colorless` / `-c:colorless` like any other color (never `c=`).
+- The **Color identity** row and `identityTokens()` use the card-level
+  Commander identity (`card.color_identity`), not per-face `colors`: a Mountain
+  is `R` even though its `colors` is empty. It is a single set, rendered once
+  with **no `//`**, and an empty identity renders the explicit `colorless`
+  token. `identityTokens()` feeds the row, the hints and the match score, so all
+  three agree. The hints never use the per-face `c:` operators: a wrong row
+  excludes the whole guessed identity exactly with `-id=<colors>` (`id=c` for
+  colorless), while a correct row emits nothing because the target may have
+  extra colors.
 
 - Hints (`src/lib/game/hints.js`): `gatherHints()` distills every guess's feedback into a
   deduplicated minimal hint list; `buildScryfallSearchUrl()` turns it into a
-  `https://scryfall.com/search/?q=...` link with clauses `t:`, `c:`, `layout:`,
+  `https://scryfall.com/search/?q=...` link with clauses `t:`, `id=`/`id:`, `layout:`,
   `mana=`, `mv=`, `pow=`, `tou=`, `loy=`, `r:`, `kw:`, `o:`, `date>`/`date<`, negations via
   `-`/`!=`, and always ending `not:reprint`. Defense stats have no Scryfall operator, so
   those hints are dropped. Scryfall's `pow`/`tou`/`loy` operators are
@@ -300,13 +294,11 @@ Pitfalls that make this silently lie:
   URL — without it a `1+*` guess against a `1` target would read "wrong" and
   emit `tou!=1`, filtering out the answer. Only values with no numeric reading
   (`∞`) are unexpressible and dropped.
-  **exception**: Scryfall's `t:`, `c:`, `kw:` and `o:` are all
-  contains-matches with no exact operator, so negated hints for `type`, `colors`,
-  `keywords` and `oracle` survive even after a fully-matched row. Colors never use the
-  exact-set `c=` operator: a fully matched colors row only proves the guessed
-  colors are a subset of the target's, so `c:` contains hints (positive and
-  negated) are used throughout, and a `//` face separator is never emitted as a
-  filter value. Same-direction date bounds fold down to the
+  **exception**: Scryfall's `t:`, `id:`, `kw:` and `o:` are all
+  contains-matches with no exact operator, so negated hints for `type`,
+  `identity`, `keywords` and `oracle` survive even after a fully-matched row.
+  Identity hints are `id=` (exact) / `id:` (subset), never `c:`; a `//` face
+  separator is never emitted as a filter value. Same-direction date bounds fold down to the
   tightest,and an exact date subsumes all date hints. The HintButton opens that URL, and
   each used hint press marks its share row with 🔮 (`buildShareText` `hintsUsed`).
   The button is **enabled before the first guess**: the daily clue alone
@@ -410,10 +402,10 @@ Pitfalls that make this silently lie:
   when it contradicts a fact the previous guesses already established about the
   target. Every clue is the `gatherHints()` output, so the check reuses the exact
   semantics of the Hint search: a hint is **excluded** when it says the target
-  does *not* have a value (a negated type/color/keyword/oracle token, an exact
+  does *not* have a value (a negated type/color-identity/keyword/oracle token, an exact
   mana cost / mana value / stat it isn't, or a release-date bound the guess falls
   on the wrong side of) and the guess carries it anyway; a hint is **missing**
-  when it says the target *does* have a value (a matched type, color, keyword,
+  when it says the target *does* have a value (a matched type, color identity, keyword,
   mana cost/value, stat, layout, rarity or exact release date) and the guess
   lacks it. `analyzeGuesses(guesses)` checks guess *i* against
   `gatherHints(guesses.slice(0, i))`, so guess 0 can never conflict and a guess is
@@ -426,7 +418,7 @@ Pitfalls that make this silently lie:
   guessing a clause the target was shown not to contain is a real contradiction.
   `GuessFeedback.svelte` draws the conflict on the exact value, not just the
   row: `consistency.js conflictTokens()` matches each hint per property
-  (type/color/keyword/oracle/layout/rarity by name, mana by normalized cost,
+  (type/identity/keyword/oracle/layout/rarity by name, mana by normalized cost,
   stats by coerced value, release date by direction) and returns, per row, the
   guess's offending segments/`mv` (an **excluded** conflict) plus the clue's own
   values the guess **lacks** (`missing`). Excluded tokens keep their

@@ -5,11 +5,11 @@ import {
   compareCards,
   parseOracleText,
   stripReminderText,
-  colorTokens,
+  identityTokens,
 } from '../src/lib/game/comparison.js';
 
 function makeCard(overrides = {}) {
-  return {
+  const card = {
     name: 'Test Card',
     oracle_id: 'oracle-1',
     mana_cost: '{2}{R}',
@@ -25,6 +25,8 @@ function makeCard(overrides = {}) {
     rarity: 'uncommon',
     ...overrides,
   };
+  if (card.color_identity === undefined) card.color_identity = card.colors ?? [];
+  return card;
 }
 
 function byKey(results, key) {
@@ -200,17 +202,17 @@ describe('compareCards — mana cost tiers', () => {
 describe('compareCards — sets', () => {
   const target = makeCard();
 
-  it('full color match is correct', () => {
+  it('full identity match is correct', () => {
     const guess = makeCard({ name: 'A', oracle_id: 'g1' });
-    expect(byKey(compareCards(guess, target), 'colors').status).toBe('correct');
+    expect(byKey(compareCards(guess, target), 'identity').status).toBe('correct');
   });
 
-  it('overlapping colors are wrong with matching values first', () => {
-    const guess = makeCard({ name: 'A', oracle_id: 'g1', colors: ['R', 'W'] });
-    const colors = byKey(compareCards(guess, target), 'colors');
-    expect(colors.status).toBe('wrong');
-    expect(colors.correct).toEqual(['R']);
-    expect(colors.wrong).toEqual(['W']);
+  it('overlapping identities are wrong with matching values first', () => {
+    const guess = makeCard({ name: 'A', oracle_id: 'g1', colors: ['R', 'W'], color_identity: ['R', 'W'] });
+    const identity = byKey(compareCards(guess, target), 'identity');
+    expect(identity.status).toBe('wrong');
+    expect(identity.correct).toEqual(['R']);
+    expect(identity.wrong).toEqual(['W']);
   });
 
   it('single type line combines supertypes, types and subtypes', () => {
@@ -496,10 +498,10 @@ describe('compareCards — release date and oracle text', () => {
     const target = makeCard({ colors: [], type_line: 'Creature', oracle_text: '' });
     const results = compareCards(guess, target);
     expect(byKey(results, 'oracle')).toBeUndefined();
-    const colors = byKey(results, 'colors');
-    expect(colors.status).toBe('correct');
+    const identity = byKey(results, 'identity');
+    expect(identity.status).toBe('correct');
     // Both cards are colorless: the guessed explicit token matches the target's.
-    expect(colors.correct).toEqual(['colorless']);
+    expect(identity.correct).toEqual(['colorless']);
   });
 
   it('a fully matching oracle text is a correct row', () => {
@@ -719,119 +721,50 @@ describe('compareCards — layout', () => {
     ]);
   });
 
-  it('color row phrases per-face colors with a // separator', () => {
+  it('renders the card-level color identity once, with no per-face //', () => {
+    // A Mountain has `colors: []` but identity R; the row follows the identity.
+    const mountain = makeCard({ name: 'Mountain', colors: [], color_identity: ['R'], type_line: 'Basic Land — Mountain', power: undefined, toughness: undefined });
+    const identity = byKey(compareCards(mountain, makeCard({ name: 'T', colors: [], color_identity: ['R'] })), 'identity');
+    expect(identity.label).toBe('Color identity');
+    expect(identity.segments).toEqual([{ text: 'R', status: 'correct' }]);
+    expect(identity.correct).toEqual(['R']);
+    expect(identity.wrong).toEqual([]);
+  });
+
+  it('marks only the identity colors the target lacks', () => {
+    const guess = makeCard({ name: 'A', colors: ['R', 'W'], color_identity: ['R', 'W'] });
+    const identity = byKey(compareCards(guess, makeCard({ name: 'T', color_identity: ['R'] })), 'identity');
+    expect(identity.status).toBe('wrong');
+    expect(identity.correct).toEqual(['R']);
+    expect(identity.wrong).toEqual(['W']);
+  });
+
+  it('renders an empty identity as a single colorless token', () => {
+    const guess = makeCard({ name: 'A', colors: [], color_identity: [] });
+    const identity = byKey(compareCards(guess, makeCard({ name: 'T', color_identity: ['R'] })), 'identity');
+    expect(identity.segments).toEqual([{ text: 'colorless', status: 'wrong' }]);
+
+    const colorlessTarget = byKey(compareCards(guess, makeCard({ name: 'T', colors: [], color_identity: [] })), 'identity');
+    expect(colorlessTarget.segments).toEqual([{ text: 'colorless', status: 'correct' }]);
+  });
+
+  it('a multi-faced card uses its card-level identity, never per-face colors', () => {
     const split = makeCard({
       name: 'Fire // Ice',
       layout: 'split',
+      colors: ['R', 'U'],
+      color_identity: ['R', 'U'],
       card_faces: [
-        { name: 'Fire', colors: ['R'] },
-        { name: 'Ice', colors: ['U'] },
+        { name: 'Fire', colors: ['R'], type_line: 'Instant' },
+        { name: 'Ice', colors: ['U'], type_line: 'Instant' },
       ],
     });
-    const colors = byKey(compareCards(split, makeCard({ colors: ['R'] })), 'colors');
-    expect(colors.segments).toEqual([
+    expect(identityTokens(split)).toEqual(['R', 'U']);
+    const identity = byKey(compareCards(split, makeCard({ name: 'T', color_identity: ['R'] })), 'identity');
+    expect(identity.segments).toEqual([
       { text: 'R', status: 'correct' },
-      { sep: true, text: '//' },
       { text: 'U', status: 'wrong' },
     ]);
-  });
-
-  it('a face with no colors inherits the card-level set (adventure/split/flip)', () => {
-    // Scryfall leaves `colors` off every face of an adventure card, so both
-    // faces inherit the card-level `['W']` — one set, no `//`.
-    const adventure = makeCard({
-      name: 'Twinmaw Stormbrood // Charring Bite',
-      layout: 'adventure',
-      mana_cost: '{5}{W} // {1}{R}',
-      colors: ['W'],
-      card_faces: [
-        { name: 'Twinmaw Stormbrood', mana_cost: '{5}{W}', type_line: 'Creature — Dragon' },
-        { name: 'Charring Bite', mana_cost: '{1}{R}', type_line: 'Sorcery — Omen' },
-      ],
-      power: undefined,
-      toughness: undefined,
-    });
-    const colors = byKey(compareCards(adventure, makeCard({ colors: ['W'] })), 'colors');
-    expect(colors.segments).toEqual([{ text: 'W', status: 'correct' }]);
-    expect(colors.correct).toEqual(['W']);
-    expect(colors.wrong).toEqual([]);
-
-    // A colorless card (empty card-level colors) still renders a colorless
-    // token, never an empty list.
-    const flip = makeCard({
-      name: 'Colorless Flip // Other',
-      layout: 'flip',
-      colors: [],
-      card_faces: [{ name: 'Colorless Flip', type_line: 'Creature' }, { name: 'Other', type_line: 'Creature' }],
-      power: undefined,
-      toughness: undefined,
-    });
-    const flipColors = byKey(compareCards(flip, makeCard({ colors: ['R'] })), 'colors');
-    expect(flipColors.segments).toEqual([{ text: 'colorless', status: 'wrong' }]);
-  });
-
-  it('only the faces missing colors inherit the card-level set', () => {
-    // A transforming DFC whose back face has no `colors` (e.g. a land): the
-    // front keeps its own set, the back inherits the card-level one.
-    const dfc = makeCard({
-      name: 'Search for Azcanta // Azcanta, the Sunken Ruin',
-      layout: 'transform',
-      colors: ['U'],
-      card_faces: [
-        { name: 'Search for Azcanta', colors: ['U'], type_line: 'Legendary Enchantment' },
-        { name: 'Azcanta, the Sunken Ruin', type_line: 'Legendary Land' },
-      ],
-      power: undefined,
-      toughness: undefined,
-    });
-    const colors = byKey(compareCards(dfc, makeCard({ colors: ['U'] })), 'colors');
-    expect(colors.segments).toEqual([
-      { text: 'U', status: 'correct' },
-      { sep: true, text: '//' },
-      { text: 'U', status: 'correct' },
-    ]);
-  });
-
-  it('a mixed-face card is colorless and colored at once (Scryfall c: semantics)', () => {
-    const elbrus = makeCard({
-      name: 'Elbrus, the Binding Blade // Withengar Unbound',
-      layout: 'transform',
-      colors: undefined,
-      card_faces: [
-        { name: 'Elbrus, the Binding Blade', colors: [], type_line: 'Legendary Artifact — Equipment' },
-        { name: 'Withengar Unbound', colors: ['B'], type_line: 'Legendary Creature — Demon' },
-      ],
-      power: undefined,
-      toughness: undefined,
-    });
-    expect(new Set(colorTokens(elbrus))).toEqual(new Set(['colorless', 'B']));
-
-    // A colorless guess sees the target's colorless face as a match.
-    const vsColorlessGuess = byKey(compareCards(makeCard({ name: 'G', colors: [] }), elbrus), 'colors');
-    expect(vsColorlessGuess.segments).toEqual([{ text: 'colorless', status: 'correct' }]);
-
-    // The mixed-face guess renders per face: colorless // B.
-    const vsColorlessTarget = byKey(compareCards(elbrus, makeCard({ name: 'T', colors: [] })), 'colors');
-    expect(vsColorlessTarget.segments).toEqual([
-      { text: 'colorless', status: 'correct' },
-      { sep: true, text: '//' },
-      { text: 'B', status: 'wrong' },
-    ]);
-  });
-
-  it('faces that omit `colors` inherit the card-level set (never colorless)', () => {
-    const adventure = makeCard({
-      name: 'Twinmaw Stormbrood // Charring Bite',
-      layout: 'adventure',
-      colors: ['W'],
-      card_faces: [
-        { name: 'Twinmaw Stormbrood', type_line: 'Creature — Dragon' },
-        { name: 'Charring Bite', type_line: 'Sorcery — Omen' },
-      ],
-      power: undefined,
-      toughness: undefined,
-    });
-    expect(colorTokens(adventure)).toEqual(['W']);
   });
 
   it('type row phrases per-face type lines with a // separator', () => {

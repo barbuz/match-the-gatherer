@@ -81,7 +81,7 @@
 
           <ul class="props">
             <li>Mana cost and mana value (MV)</li>
-            <li>Colors</li>
+            <li>Color identity</li>
             <li>Type line — supertypes, types, and subtypes</li>
             <li>Power/toughness (creatures), loyalty (planeswalkers), defense (battles)</li>
             <li>Layout (e.g. double-faced)</li>

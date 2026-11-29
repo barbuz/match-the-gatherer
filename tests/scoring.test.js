@@ -20,6 +20,7 @@ const target = {
   mana_cost: '{R}',
   cmc: 1,
   colors: ['R'],
+  color_identity: ['R'],
   type_line: 'Creature — Goblin Scout',
   power: '2',
   toughness: '2',
@@ -75,7 +76,7 @@ const sameTypeOnly = {
   released_at: '2019-01-01',
 };
 
-const colorsOnly = {
+const identityOnly = {
   ...target,
   name: 'Red sorcery',
   oracle_id: 'red-sorcery',
@@ -94,6 +95,7 @@ const unrelated = {
   mana_cost: '{2}{W}{W}',
   cmc: 4,
   colors: ['W'],
+  color_identity: ['W'],
   type_line: 'Sorcery',
   oracle_text: "Destroy all creatures. They can't be regenerated.",
   rarity: 'rare',
@@ -156,13 +158,13 @@ describe('scoreGuess', () => {
     expect(scoreGuess(near, target).level).toBe(4);
     expect(scoreGuess(related, target).level).toBe(4);
     expect(scoreGuess(sameTypeOnly, target).level).toBe(3);
-    expect(scoreGuess(colorsOnly, target).level).toBe(2);
+    expect(scoreGuess(identityOnly, target).level).toBe(2);
     expect(scoreGuess(unrelated, target).level).toBe(1);
   });
 
-  it('gives partial credit for a colour superset and more for exact colours', () => {
-    const superset = scoreGuess({ ...target, name: 'a', oracle_id: 'a', colors: ['R', 'U'] }, target);
-    const wrong = scoreGuess({ ...target, name: 'b', oracle_id: 'b', colors: ['U'] }, target);
+  it('gives partial credit for an identity superset and more for an exact identity', () => {
+    const superset = scoreGuess({ ...target, name: 'a', oracle_id: 'a', color_identity: ['R', 'U'] }, target);
+    const wrong = scoreGuess({ ...target, name: 'b', oracle_id: 'b', color_identity: ['U'] }, target);
     expect(superset.ratio).toBeGreaterThan(wrong.ratio);
     expect(superset.ratio).toBeLessThan(scoreGuess(lookalike, target).ratio);
   });
@@ -215,14 +217,14 @@ describe('scoreGuess', () => {
     expect(scoreGuess(bolt, shock).ratio).toBe(0);
   });
 
-  it('uses Sørensen–Dice for type, colors and keywords', () => {
+  it('uses Sørensen–Dice for type, color identity and keywords', () => {
     const typeGuess = { name: 'a', oracle_id: 'a', type_line: 'Creature — Goblin Scout' };
     const typeTarget = { name: 'b', oracle_id: 'b', type_line: 'Creature — Elf' };
     expect(scoreGuess(typeGuess, typeTarget).ratio).toBeCloseTo(0.4);
 
-    const colorGuess = { name: 'c', oracle_id: 'c', colors: ['R'] };
-    const colorTarget = { name: 'd', oracle_id: 'd', colors: ['R', 'U'] };
-    expect(scoreGuess(colorGuess, colorTarget).ratio).toBeCloseTo(2 / 3);
+    const identityGuess = { name: 'c', oracle_id: 'c', color_identity: ['R'] };
+    const identityTarget = { name: 'd', oracle_id: 'd', color_identity: ['R', 'U'] };
+    expect(scoreGuess(identityGuess, identityTarget).ratio).toBeCloseTo(2 / 3);
 
     const keywordGuess = {
       name: 'e',
@@ -398,7 +400,7 @@ describe('buildShareText', () => {
   });
 
   it('draws the bar from the match level, one block per level', () => {
-    const rows = rowsFor([target, lookalike, colorsOnly]);
+    const rows = rowsFor([target, lookalike, identityOnly]);
     expect(rows[1]).toBe(UNKNOWN.repeat(6) + CORRECT);
     expect(rows[2]).toBe(UNKNOWN.repeat(5) + EMPTY + CORRECT);
     expect(rows[3]).toBe(UNKNOWN.repeat(2) + EMPTY.repeat(4) + CORRECT);

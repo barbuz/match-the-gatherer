@@ -9,7 +9,7 @@ import {
 } from '../src/lib/game/hints.js';
 
 function makeCard(overrides = {}) {
-  return {
+  const card = {
     name: 'Test Card',
     oracle_id: 'oracle-1',
     mana_cost: '{2}{R}',
@@ -25,6 +25,8 @@ function makeCard(overrides = {}) {
     rarity: 'uncommon',
     ...overrides,
   };
+  if (card.color_identity === undefined) card.color_identity = card.colors ?? [];
+  return card;
 }
 
 const guessEntry = (card, target = makeCard()) => ({
@@ -44,7 +46,6 @@ describe('gatherHints', () => {
       expect.arrayContaining([
         { kind: 'manaValue', value: '3', negated: false },
         { kind: 'mana', value: '{2}{R}', negated: false },
-        { kind: 'color', value: 'R', negated: false },
         { kind: 'type', value: 'Creature', negated: false },
         { kind: 'type', value: 'Goblin', negated: false },
         { kind: 'type', value: 'Warrior', negated: false },
@@ -75,8 +76,7 @@ describe('gatherHints', () => {
         // MV was wrong, so `mv!=5` stands in for the whole cost line: no
         // `mana!={4}{R}` survives (it would add nothing).
         { kind: 'manaValue', value: '5', negated: true },
-        { kind: 'color', value: 'R', negated: false },             // matching guessed color
-        { kind: 'color', value: 'W', negated: true }, // non-matching guessed color
+        { kind: 'identity', value: 'RW', negated: true, exact: true }, // whole guessed identity ruled out
         { kind: 'type', value: 'Artifact', negated: true }, // supertype guessed but not on target
         { kind: 'type', value: 'Creature', negated: false },        // shared type token
         { kind: 'type', value: 'Golem', negated: true },
@@ -98,7 +98,7 @@ describe('gatherHints', () => {
     ]);
     const count = (kind, value, negated = false) =>
       hints.filter((h) => h.kind === kind && h.value === value && (h.negated ?? false) === negated).length;
-    expect(count('color', 'R')).toBe(1);
+    expect(hints.filter((h) => h.kind === 'identity')).toHaveLength(0);
     expect(count('type', 'Creature')).toBe(1);
     expect(count('oracle', 'Flying')).toBe(1); // shared line token deduped across guesses
     expect(count('power', '3')).toBe(1); // identical P/T across both guesses
@@ -117,32 +117,25 @@ describe('gatherHints', () => {
       makeCard({ name: 'T', colors: [], type_line: '', oracle_text: '', power: undefined, toughness: undefined, loyalty: undefined }),
     );
     const hints = gatherHints([bothEmpty]);
-    // Colorless is a real token under Scryfall's per-face `c:` semantics, so
-    // the colors row contributes exactly one positive `c:colorless` clause.
-    expect(hints.filter((h) => h.kind === 'color')).toEqual([
-      { kind: 'color', value: 'colorless', negated: false },
-    ]);
+    // A correct identity row (both colorless) yields no hint: a matching set
+    // only proves the guess's identity is a subset of the target's.
+    expect(hints.filter((h) => h.kind === 'identity')).toEqual([]);
     expect(hints.filter((h) => h.kind === 'type')).toHaveLength(0);
     expect(hints.filter((h) => h.kind === 'oracle')).toHaveLength(0);
     expect(hints.some((h) => h.kind === 'defense')).toBe(false);
   });
 
-  it('emits c:colorless for a colorless match and -c:colorless when the target has a color', () => {
-    const positive = gatherHints([
-      guessEntry(makeCard({ name: 'A', colors: [] }), makeCard({ name: 'T', colors: [] })),
-    ]);
-    expect(positive).toContainEqual({ kind: 'color', value: 'colorless', negated: false });
-    expect(hintToClause({ kind: 'color', value: 'colorless', negated: false })).toBe('c:colorless');
-    expect(buildScryfallQuery(positive)).toContain('c:colorless');
-
+  it('renders colorless as id=c, in both directions', () => {
+    // A wrong identity row rules out the whole guessed identity; here the
+    // colorless guess against a colored target becomes `-id=c`.
     const negative = gatherHints([
-      guessEntry(makeCard({ name: 'A', colors: [] }), makeCard({ name: 'T', colors: ['R', 'U'] })),
+      guessEntry(makeCard({ name: 'A', colors: [], color_identity: [] }), makeCard({ name: 'T', color_identity: ['R', 'U'] })),
     ]);
-    expect(negative).toContainEqual({ kind: 'color', value: 'colorless', negated: true });
-    expect(hintToClause({ kind: 'color', value: 'colorless', negated: true })).toBe('-c:colorless');
-    expect(buildScryfallQuery(negative)).toContain('-c:colorless');
+    expect(negative).toContainEqual({ kind: 'identity', value: 'colorless', negated: true, exact: true });
+    expect(hintToClause({ kind: 'identity', value: 'colorless', negated: true, exact: true })).toBe('-id=c');
+    expect(buildScryfallQuery(negative)).toContain('-id=c');
+    expect(buildScryfallQuery(negative)).not.toContain('c:');
   });
-
   it('emits a positive rarity hint bila fully matched rarity line', () => {
     const hints = gatherHints([
       guessEntry(
@@ -251,23 +244,27 @@ it('emits a negated exact-cost hint on a same-MV different-cost wrong line', () 
     expect(hints.some((h) => h.kind === 'mana' && h.value === '(no mana cost)')).toBe(false);
   });
 
-  it('emits per-color contains hints (never an exact set) on a fully matched color line', () => {
-    // Regression: a fully matched colors row only proves the guessed colors
-    // are a subset of the target's, so pinning `c=` would wrongly exclude
-    // unguessed colors (a B,G row must not exclude U on a B,G,U target).
-    const hints = gatherHints([
+  it('emits an exact -id= on a wrong identity row, never c:', () => {
+    // A wrong identity row means the target's identity is not the guessed set,
+    // so the whole set is excluded exactly. A fully matched row yields nothing
+    // (the target may have extra colors).
+    const wrong = gatherHints([
       guessEntry(
-        makeCard({ name: 'A', colors: ['R', 'W'] }),
-        makeCard({ name: 'T', colors: ['W', 'R'] }),
+        makeCard({ name: 'A', colors: ['R', 'W'], color_identity: ['R', 'W'] }),
+        makeCard({ name: 'T', colors: ['W', 'R'], color_identity: ['W', 'R'] }),
       ),
     ]);
-    expect(hints).toContainEqual({ kind: 'color', value: 'R', negated: false });
-    expect(hints).toContainEqual({ kind: 'color', value: 'W', negated: false });
-    expect(hints.filter((h) => h.kind === 'colorSet')).toHaveLength(0);
-    expect(hintToClause({ kind: 'color', value: 'R' })).toBe('c:r');
+    expect(wrong.filter((h) => h.kind === 'identity')).toEqual([]);
+
+    const excluded = gatherHints([
+      guessEntry(
+        makeCard({ name: 'B', colors: ['R', 'W'], color_identity: ['R', 'W'] }),
+        makeCard({ name: 'T', colors: ['R'], color_identity: ['R'] }),
+      ),
+    ]);
+    expect(excluded).toContainEqual({ kind: 'identity', value: 'RW', negated: true, exact: true });
+    expect(hintToClause({ kind: 'identity', value: 'RW', negated: true, exact: true })).toBe('-id=rw');
   });
-
-
   it('drops negated scalar hints once the exact value is pinned', () => {
     // Toughness 1 matches on the first guess (pt line wrong since power
     // misses); later guess had toughness 3, which the target does not have.
@@ -303,7 +300,7 @@ it('emits a negated exact-cost hint on a same-MV different-cost wrong line', () 
     expect(hints).toContainEqual({ kind: 'manaValue', value: '4', negated: false });
     const mv4 = hints.filter((h) => h.kind === 'manaValue');
     expect(mv4).toHaveLength(1); // no mv=5 / mv!=5 hints survive
-    expect(hints).toContainEqual({ kind: 'color', value: 'U', negated: false });
+    expect(hints).toContainEqual({ kind: 'identity', value: 'R', negated: true, exact: true });
     expect(hints).toContainEqual({ kind: 'type', value: 'Creature', negated: false });
   });
 
@@ -441,15 +438,14 @@ it('emits a negated exact-cost hint on a same-MV different-cost wrong line', () 
     expect(hints).toContainEqual({ kind: 'toughness', value: '3', negated: true });
   });
 
-  it('keeps every guessed color as contains hints even after a fully matched color row', () => {
+  it('excludes each wrong guessed identity exactly, never with c:', () => {
     // Regression for the reported game (target Gurmag Nightwatch, B/G/U):
     // guesses Chromanticore (WUBRG), The Gitrog Monster (B,G), and
-    // Norman Osborn // Green Goblin (B,R,U). The Gitrog Monster's colors row
-    // is fully correct (B,G are both on the target), but the old code pinned
-    // the set to `c=bg`, dropping the target's U and the negations for R/W.
-    // The hint URL must include c:b, c:g, c:u and exclude -c:r, -c:w.
-    const chromanticore = makeCard({ name: 'Chromanticore', colors: ['W', 'U', 'B', 'R', 'G'], type_line: 'Enchantment Creature — Manticore', power: '4', toughness: '4', mana_cost: '{W}{U}{B}{R}{G}', cmc: 5 });
-    const gitrog = makeCard({ name: 'The Gitrog Monster', colors: ['B', 'G'], type_line: 'Legendary Creature — Frog Horror', power: '6', toughness: '6', mana_cost: '{3}{B}{G}', cmc: 5 });
+    // Norman Osborn // Green Goblin (B,R,U). Every identity row is wrong, so
+    // each guessed identity becomes an exact -id= clause; no `c:` clause is
+    // emitted at all.
+    const chromanticore = makeCard({ name: 'Chromanticore', colors: ['W', 'U', 'B', 'R', 'G'], color_identity: ['W', 'U', 'B', 'R', 'G'], type_line: 'Enchantment Creature — Manticore', power: '4', toughness: '4', mana_cost: '{W}{U}{B}{R}{G}', cmc: 5 });
+    const gitrog = makeCard({ name: 'The Gitrog Monster', colors: ['B', 'G'], color_identity: ['B', 'G'], type_line: 'Legendary Creature — Frog Horror', power: '6', toughness: '6', mana_cost: '{3}{B}{G}', cmc: 5 });
     const norman = {
       name: 'Norman Osborn // Green Goblin',
       layout: 'modal_dfc',
@@ -457,31 +453,25 @@ it('emits a negated exact-cost hint on a same-MV different-cost wrong line', () 
         { name: 'Norman Osborn', type_line: 'Legendary Creature — Human Scientist Villain', power: '1', toughness: '1', colors: ['U'], mana_cost: '{1}{U}', oracle_text: '' },
         { name: 'Green Goblin', type_line: 'Legendary Creature — Goblin Human Villain', power: '3', toughness: '3', colors: ['B', 'R', 'U'], mana_cost: '{1}{U}{B}{R}', oracle_text: '' },
       ],
-      colors: ['U', 'B', 'R'], cmc: 2, power: undefined, toughness: undefined,
+      colors: ['U', 'B', 'R'], color_identity: ['U', 'B', 'R'], cmc: 2, power: undefined, toughness: undefined,
       oracle_text: '', released_at: '2025-09-23', rarity: 'mythic',
     };
-    const target = makeCard({ name: 'Gurmag Nightwatch', colors: ['B', 'G', 'U'], type_line: 'Creature — Human Ranger', power: '3', toughness: '3', mana_cost: '{2/B}{2/G}{2/U}', cmc: 6 });
+    const target = makeCard({ name: 'Gurmag Nightwatch', colors: ['B', 'G', 'U'], color_identity: ['B', 'G', 'U'], type_line: 'Creature — Human Ranger', power: '3', toughness: '3', mana_cost: '{2/B}{2/G}{2/U}', cmc: 6 });
     // Gurmag Nightwatch's print date is after every guess's.
     const entries = [chromanticore, gitrog, norman].map((card) => guessEntry(card, target));
     const hints = gatherHints(entries);
 
-    for (const c of ['B', 'G', 'U']) {
-      expect(hints).toContainEqual({ kind: 'color', value: c, negated: false });
-    }
-    for (const c of ['R', 'W']) {
-      expect(hints).toContainEqual({ kind: 'color', value: c, negated: true });
-    }
-    expect(hints.filter((h) => h.kind === 'colorSet')).toHaveLength(0);
+    expect(hints).toContainEqual({ kind: 'identity', value: 'BGRUW', negated: true, exact: true });
+    expect(hints).toContainEqual({ kind: 'identity', value: 'BRU', negated: true, exact: true });
+    // The Gitrog Monster's B,G identity is a subset of the target's B,G,U, so
+    // its row is correct and emits no identity hint.
+    expect(hints.some((h) => h.kind === 'identity' && h.value === 'BG')).toBe(false);
 
     const url = decodeURIComponent(buildScryfallSearchUrl(hints).url);
-    expect(url).toContain('c:b');
-    expect(url).toContain('c:g');
-    expect(url).toContain('c:u');
-    expect(url).toContain('-c:r');
-    expect(url).toContain('-c:w');
-    expect(url).not.toContain('c=');
+    expect(url).toContain('-id=bgruw');
+    expect(url).toContain('-id=bru');
+    expect(url).not.toContain('c:');
   });
-
   it('coerces variable power/toughness hints instead of dropping them', () => {
     // Regression: guessing Tarmogoyf (power `*`, toughness `1+*`) emitted
     // `pow!=* tou!=1+*`. Scryfall's pow/tou operators are numeric-only, but
@@ -749,8 +739,11 @@ describe('hintToClause', () => {
   it('renders positive and negative clauses per kind', () => {
     expect(hintToClause({ kind: 'type', value: 'Creature' })).toBe('t:creature');
     expect(hintToClause({ kind: 'type', value: 'Creature', negated: true })).toBe('-t:creature');
-    expect(hintToClause({ kind: 'color', value: 'R' })).toBe('c:r');
-    expect(hintToClause({ kind: 'color', value: 'W', negated: true })).toBe('-c:w');
+    expect(hintToClause({ kind: 'identity', value: 'bgu', exact: true })).toBe('id=bgu');
+    expect(hintToClause({ kind: 'identity', value: 'u', negated: true, exact: true })).toBe('-id=u');
+    expect(hintToClause({ kind: 'identity', value: 'bgu' })).toBe('id:bgu');
+    expect(hintToClause({ kind: 'identity', value: 'colorless', exact: true })).toBe('id=c');
+    expect(hintToClause({ kind: 'identity', value: 'colorless', negated: true, exact: true })).toBe('-id=c');
     expect(hintToClause({ kind: 'keyword', value: 'Flying' })).toBe('kw:flying');
     expect(hintToClause({ kind: 'keyword', value: 'Split second', negated: true })).toBe('-kw:"split second"');
     // Oracle hints use `o:` (oracle text with reminder text removed) so a token
@@ -787,11 +780,11 @@ describe('buildScryfallSearchUrl', () => {
     const { url, truncated, dropped, warning } = buildScryfallSearchUrl([
       { kind: 'type', value: 'Creature' },
       { kind: 'manaValue', value: '4' },
-      { kind: 'color', value: 'U', negated: true },
+      { kind: 'identity', value: 'u', negated: true, exact: true },
       { kind: 'released', value: '2009-01-10', dir: '>' },
     ]);
     expect(url).toBe(
-      'https://scryfall.com/search/?q=t%3Acreature%20mv%3D4%20-c%3Au%20date%3E2009-01-10%20f%3Av%20not%3Areprint',
+      'https://scryfall.com/search/?q=t%3Acreature%20mv%3D4%20-id%3Du%20date%3E2009-01-10%20f%3Av%20not%3Areprint',
     );
     expect(truncated).toBe(false);
     expect(dropped).toBe(0);
@@ -950,5 +943,12 @@ describe('gatherHints with the pre-revealed clue (baseHints)', () => {
   it('quotes a multi-word clue like any other type value', () => {
     const hints = gatherHints([], [{ kind: 'type', value: 'Time Lord' }]);
     expect(buildScryfallQuery(hints)).toContain('t:"time lord"');
+  });
+
+  it('seeds an exact identity clue as id= (and id=c for colorless)', () => {
+    const hints = gatherHints([], [{ kind: 'identity', value: 'bgu', exact: true }]);
+    expect(buildScryfallQuery(hints)).toContain('id=bgu');
+    expect(buildScryfallQuery(gatherHints([], [{ kind: 'identity', value: 'colorless', exact: true }])))
+      .toContain('id=c');
   });
 });
