@@ -761,6 +761,10 @@ describe('hintToClause', () => {
     expect(hintToClause({ kind: 'layout', value: 'transform', negated: true })).toBe('-layout:transform');
     expect(hintToClause({ kind: 'mana', value: '{2}{R}' })).toBe('mana={2}{R}');
     expect(hintToClause({ kind: 'mana', value: '{2}{R}', negated: true })).toBe('mana!={2}{R}');
+    expect(hintToClause({ kind: 'manaSymbol', value: '{1}' })).toBe('mana:{1}');
+    expect(hintToClause({ kind: 'manaSymbol', value: '{1}', negated: true })).toBe('-mana:{1}');
+    expect(hintToClause({ kind: 'set', value: 'ISD' })).toBe('set:isd');
+    expect(hintToClause({ kind: 'set', value: 'ISD', negated: true })).toBe('-set:isd');
     expect(hintToClause({ kind: 'manaValue', value: '3' })).toBe('mv=3');
     expect(hintToClause({ kind: 'manaValue', value: '3', negated: true })).toBe('mv!=3');
     expect(hintToClause({ kind: 'power', value: '3' })).toBe('pow=3');

@@ -1,10 +1,11 @@
 <script>
   /**
    * The day's pre-revealed clue (spec §3, backend spec §3.7), shown above the
-   * guess input for the whole daily game, naming one type-line word.
+   * guess input for the whole daily game: one type-line word, keyword, text
+   * word or another card property.
    *
    * It is a real clue, not decoration — the Hint link and the match count
-   * include it, and a guess that lacks the word counts as a mistake (see
+   * include it, and a guess that lacks it counts as a mistake (see
    * `game/reveal.js`, `game/consistency.js`).
    */
   import { revealParts } from '../game/reveal.js';
@@ -18,7 +19,7 @@
 {#if parts}
   <div class="reveal" role="note">
     <p class="text">
-      {parts.lead} {parts.article} <strong class="word">{parts.value}</strong>
+      {parts.lead}{#if parts.article} {parts.article}{/if} <strong class="word">{parts.value}</strong>{parts.suffix}
     </p>
   </div>
 {/if}

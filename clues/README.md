@@ -1,0 +1,29 @@
+# Daily clue table
+
+Generated offline by `npm run clues` (`scripts/generate-clues.mjs`). The
+generator downloads Scryfall's `default_cards` JSONL bulk, builds the
+vintage-legal first-printing universe, resolves day+1/day+2 with the backend's
+FNV-1a selection, and writes:
+
+- `clues.json` — the compact rows plus the full candidate audit.
+- `clues.sql` — D1 upsert statements for the backend's `daily_clues` table.
+
+Apply `clues.sql` to the backend's D1 database (the Worker reads it when
+building `GET /api/daily/<date>`):
+
+```sh
+cd ../match-the-gatherer-backend
+# Once, to create daily_clues (migration 0003_clue.sql):
+npx wrangler d1 migrations apply match-the-gatherer-db --remote
+# Every generated table:
+npx wrangler d1 execute match-the-gatherer-db --remote --file=../match-the-gatherer/clues/clues.sql
+```
+
+The clue is the largest card pool whose simulated random P(win in 6) is above
+98%; if none clears the bar, the highest win rate wins. Color and color
+identity are not candidates. Run this after Scryfall's bulk refresh (the
+generator caches the bulk by `updated_at`), never in a Worker request.
+
+The full candidate audit lives in `clues.json`; the bulk cache is
+`.clue-cache/` (gitignored). Use `--sims 1000` for a quicker run and
+`--sims 3000` for the production table.

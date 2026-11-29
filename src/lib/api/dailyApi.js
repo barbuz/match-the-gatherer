@@ -72,9 +72,10 @@ function servedDateKey(res, requested) {
 }
 
 /**
- * The day's pre-revealed clue (backend spec §3.7): one type-line word, or null
- * when the server sent none (an older backend) or sent something unusable.
- * Parsed defensively — a malformed clue must never stop the game from loading.
+ * The day's pre-revealed clue (backend spec §3.7): a `{property, value}` fact,
+ * or null when the server sent none (an older backend) or sent something
+ * unusable. Parsed defensively — a malformed clue must never stop the game
+ * from loading.
  */
 function readReveal(body) {
   const reveal = body?.reveal;

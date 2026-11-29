@@ -60,10 +60,10 @@
 
       <ol class="steps">
         <li>
-          <strong>Start from the daily clue.</strong> Every day begins with one word of the target's
-          type line already revealed — a type, supertype or subtype, e.g. <em>“Today we are guessing a
-          Kithkin”</em>. It is a real clue: the Hint search counts it, and a guess that lacks that word
-          goes against what you were told.
+          <strong>Start from the daily clue.</strong> Every day begins with one fact about the target
+          already revealed — a type-line word, keyword, text word or another property, e.g.
+          <em>“Today we are guessing a Kithkin”</em> or <em>“a card with Flying”</em>. It is a real
+          clue: the Hint search counts it, and a guess that lacks it goes against what you were told.
         </li>
         <li>
           <strong>Make a guess.</strong> Type a card name and pick it from the autocomplete list. Cards

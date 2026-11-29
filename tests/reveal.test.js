@@ -12,6 +12,33 @@ describe('revealHints', () => {
     });
   });
 
+  it('maps expanded clue families to the same hint kinds the rows emit', () => {
+    expect(revealHints({ property: 'keyword', value: 'Flying' })).toEqual([
+      { kind: 'keyword', value: 'flying', negated: false },
+    ]);
+    expect(revealHints({ property: 'oracle', value: 'graveyard' })).toEqual([
+      { kind: 'oracle', value: 'graveyard', negated: false },
+    ]);
+    expect(revealHints({ property: 'manaSymbol', value: '{1}' })).toEqual([
+      { kind: 'manaSymbol', value: '{1}', negated: false },
+    ]);
+    expect(revealHints({ property: 'manaValue', value: '4' })).toEqual([
+      { kind: 'manaValue', value: '4', negated: false },
+    ]);
+    expect(revealHints({ property: 'rarity', value: 'Mythic' })).toEqual([
+      { kind: 'rarity', value: 'mythic', negated: false },
+    ]);
+    expect(revealHints({ property: 'released', value: '2011' })).toEqual([
+      { kind: 'released', value: '2011', negated: false },
+    ]);
+    expect(revealHints({ property: 'layout', value: 'Transform' })).toEqual([
+      { kind: 'layout', value: 'transform', negated: false },
+    ]);
+    expect(revealHints({ property: 'set', value: 'ISD' })).toEqual([
+      { kind: 'set', value: 'isd', negated: false },
+    ]);
+  });
+
   it('yields no hints when there is nothing to reveal', () => {
     expect(revealHints(null)).toEqual([]);
     expect(revealHints(undefined)).toEqual([]);
@@ -92,25 +119,55 @@ describe('revealParts', () => {
       lead: 'Today we are guessing',
       article: 'a',
       value: 'Kithkin',
+      suffix: '',
     });
     expect(revealParts({ property: 'type', value: 'Artifact' })).toEqual({
       lead: 'Today we are guessing',
       article: 'an',
       value: 'Artifact',
+      suffix: '',
     });
+  });
+
+  it('builds a sentence for each expanded clue family', () => {
+    expect(revealText({ property: 'keyword', value: 'Flying' })).toBe(
+      'Today we are guessing a card with Flying',
+    );
+    expect(revealText({ property: 'oracle', value: 'graveyard' })).toBe(
+      'Today we are guessing a card whose text includes graveyard',
+    );
+    expect(revealText({ property: 'manaSymbol', value: '{1}' })).toBe(
+      'Today we are guessing a card with {1} in its mana cost',
+    );
+    expect(revealText({ property: 'manaValue', value: '4' })).toBe(
+      'Today we are guessing a card with mana value 4',
+    );
+    expect(revealText({ property: 'rarity', value: 'mythic' })).toBe(
+      'Today we are guessing a card of rarity mythic',
+    );
+    expect(revealText({ property: 'released', value: '2011' })).toBe(
+      'Today we are guessing a card from 2011',
+    );
+    expect(revealText({ property: 'layout', value: 'transform' })).toBe(
+      'Today we are guessing a card with the transform layout',
+    );
+    expect(revealText({ property: 'set', value: 'isd' })).toBe(
+      'Today we are guessing a card from the isd set',
+    );
   });
 
   it('trims the value and is null without one', () => {
     expect(revealParts({ property: 'type', value: ' Instant ' })?.value).toBe('Instant');
     expect(revealParts(null)).toBeNull();
     expect(revealParts({ property: 'type', value: '   ' })).toBeNull();
+    expect(revealParts({ property: 'unknown', value: 'X' })).toBeNull();
   });
 
   it('recomposes to exactly revealText', () => {
     for (const value of ['Kithkin', 'Artifact', 'Elf', 'Legendary', 'Time', 'Unicorn']) {
       const reveal = { property: 'type', value };
       const p = revealParts(reveal);
-      expect(`${p.lead} ${p.article} ${p.value}`).toBe(revealText(reveal));
+      expect(`${p.lead} ${p.article} ${p.value}${p.suffix}`).toBe(revealText(reveal));
     }
   });
 });

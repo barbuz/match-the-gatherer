@@ -58,14 +58,18 @@ describe('findGuessConflicts — excluded (guess carries a ruled-out value)', ()
     expect(kindOf(hint, card({ oracle_text: 'Draw two cards.' }))).toBe(null);
   });
 
-  it('flags an excluded mana cost, mana value, stat, layout and rarity', () => {
+  it('flags an excluded mana cost, mana symbol, mana value, stat, layout and rarity', () => {
     expect(kindOf({ kind: 'mana', value: '{4}{R}', negated: true }, card({ mana_cost: '{4}{R}' }))).toBe('excluded');
     expect(kindOf({ kind: 'mana', value: '{4}{R}', negated: true }, card({ mana_cost: '{2}{R}' }))).toBe(null);
+    expect(kindOf({ kind: 'manaSymbol', value: '{4}', negated: true }, card({ mana_cost: '{4}{R}' }))).toBe('excluded');
+    expect(kindOf({ kind: 'manaSymbol', value: '{4}', negated: true }, card({ mana_cost: '{2}{R}' }))).toBe(null);
     expect(kindOf({ kind: 'manaValue', value: '5', negated: true }, card({ cmc: 5 }))).toBe('excluded');
     expect(kindOf({ kind: 'power', value: '3', negated: true }, card({ power: '3' }))).toBe('excluded');
     expect(kindOf({ kind: 'loyalty', value: '4', negated: true }, card({ loyalty: '4' }))).toBe('excluded');
     expect(kindOf({ kind: 'layout', value: 'transform', negated: true }, card({ layout: 'transform' }))).toBe('excluded');
     expect(kindOf({ kind: 'rarity', value: 'mythic', negated: true }, card({ rarity: 'mythic' }))).toBe('excluded');
+    expect(kindOf({ kind: 'set', value: 'isd', negated: true }, card({ set: 'ISD' }))).toBe('excluded');
+    expect(kindOf({ kind: 'set', value: 'isd', negated: true }, card({ set: 'm21' }))).toBe(null);
   });
 
   it('coerces variable stats like the comparison and hint operators do', () => {
@@ -89,14 +93,21 @@ describe('findGuessConflicts — missing (guess lacks a known target value)', ()
     expect(kindOf({ kind: 'color', value: 'R' }, card({ colors: ['U'] }))).toBe('missing');
     expect(kindOf({ kind: 'keyword', value: 'flying' }, card({ oracle_text: 'Vigilance', keywords: ['Vigilance'] }))).toBe('missing');
     expect(kindOf({ kind: 'mana', value: '{2}{R}' }, card({ mana_cost: '{4}{R}' }))).toBe('missing');
+    expect(kindOf({ kind: 'manaSymbol', value: '{1}' }, card({ mana_cost: '{4}{R}' }))).toBe('missing');
     expect(kindOf({ kind: 'manaValue', value: '3' }, card({ cmc: 2 }))).toBe('missing');
     expect(kindOf({ kind: 'power', value: '3' }, card({ power: '2' }))).toBe('missing');
     expect(kindOf({ kind: 'rarity', value: 'rare' }, card({ rarity: 'common' }))).toBe('missing');
+    expect(kindOf({ kind: 'set', value: 'isd' }, card({ set: 'm21' }))).toBe('missing');
   });
 
   it('flags a guess that is not from a known exact release date', () => {
     expect(kindOf({ kind: 'released', value: '2020-01-01' }, card({ released_at: '2019-07-12' }))).toBe('missing');
     expect(kindOf({ kind: 'released', value: '2020-01-01' }, card({ released_at: '2020-01-01' }))).toBe(null);
+  });
+
+  it('treats a four-digit release clue as a year, not a day', () => {
+    expect(kindOf({ kind: 'released', value: '2019' }, card({ released_at: '2019-07-12' }))).toBe(null);
+    expect(kindOf({ kind: 'released', value: '2019' }, card({ released_at: '2020-01-01' }))).toBe('missing');
   });
 
   it('never flags a "missing" oracle clause: positive oracle hints are not a checklist', () => {

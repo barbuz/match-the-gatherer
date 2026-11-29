@@ -84,7 +84,11 @@ function typeLineTokens(typeLine) {
   return out;
 }
 
-/** Same derivation as backend `selectReveal` (§3.7). */
+/**
+ * Type-line stand-in for the backend's stored clue (§3.7). The real clue is
+ * chosen offline and read from `daily_clues`, so the mock cannot reproduce it
+ * without that row; a date-random type word still exercises the clue UI.
+ */
 function selectReveal(dateKey, card) {
   const faces = Array.isArray(card?.card_faces) && card.card_faces.length ? card.card_faces : [card];
   const out = [];

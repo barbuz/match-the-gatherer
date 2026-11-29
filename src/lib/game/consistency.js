@@ -46,6 +46,7 @@ const MISSING_KINDS = new Set([
   'color',
   'keyword',
   'mana',
+  'manaSymbol',
   'manaValue',
   'power',
   'toughness',
@@ -53,6 +54,7 @@ const MISSING_KINDS = new Set([
   'layout',
   'rarity',
   'released',
+  'set',
 ]);
 
 /** Row key each hint kind belongs to, so the UI can highlight the offending row. */
@@ -62,6 +64,7 @@ const ROW_OF_KIND = {
   keyword: 'keywords',
   oracle: 'oracle',
   mana: 'mana',
+  manaSymbol: 'mana',
   manaValue: 'mana',
   power: 'power',
   toughness: 'toughness',
@@ -69,6 +72,8 @@ const ROW_OF_KIND = {
   layout: 'layout',
   rarity: 'rarity',
   released: 'released',
+  // No Set row exists, so a set clue's conflicts are counted but not accented.
+  set: null,
 };
 
 /** The comparison row a hint belongs to, or null for an unmapped kind. */
@@ -99,6 +104,16 @@ function cardHasOracleToken(card, value) {
 function cardHasManaCost(card, value) {
   const v = normalizeManaCost(value);
   return manaCostTokens(card).some((c) => c !== NO_MANA_COST && normalizeManaCost(c) === v);
+}
+
+function cardHasManaSymbol(card, value) {
+  const symbol = String(value);
+  const faces = Array.isArray(card?.card_faces) && card.card_faces.length > 0 ? card.card_faces : [card];
+  return faces.some((f) => String(f?.mana_cost ?? '').includes(symbol));
+}
+
+function cardHasSet(card, value) {
+  return lower(card?.set ?? '') === lower(value);
 }
 
 function cardHasManaValue(card, value) {
@@ -143,6 +158,8 @@ function conflictKindFor(card, hint) {
       return check(cardHasOracleToken(card, value));
     case 'mana':
       return check(cardHasManaCost(card, value));
+    case 'manaSymbol':
+      return check(cardHasManaSymbol(card, value));
     case 'manaValue':
       return check(cardHasManaValue(card, value));
     case 'power':
@@ -155,12 +172,16 @@ function conflictKindFor(card, hint) {
       return check(cardHasLayout(card, value));
     case 'rarity':
       return check(cardHasRarity(card, value));
+    case 'set':
+      return check(cardHasSet(card, value));
     case 'released': {
       const date = card?.released_at;
       if (date == null) return null;
       if (dir === '>') return date <= value ? 'excluded' : null; // target is newer
       if (dir === '<') return date >= value ? 'excluded' : null; // target is older
-      return date === value ? null : 'missing'; // exact release date known
+      // A four-digit value is a year clue (`date=2011`), not an exact day.
+      const exact = String(value).length === 4 ? date.startsWith(String(value)) : date === value;
+      return exact ? null : 'missing';
     }
     default:
       return null;
@@ -213,6 +234,8 @@ function segmentCarriesHint(seg, hint) {
     case 'mana':
       if (text === NO_MANA_COST || value === NO_MANA_COST) return text === value;
       return normalizeManaCost(text) === normalizeManaCost(value);
+    case 'manaSymbol':
+      return String(text).includes(String(value));
     case 'power':
     case 'toughness':
     case 'loyalty': {

@@ -4,9 +4,10 @@ Wordle-style MTG daily guessing game (Svelte PWA). Spec: `match-the-gatherer-spe
 
 ## Commands
 
-- `npm test` — vitest (comparison / scoring / countColors / gameState / hints / symbology / dailySeed / dailyApi)
+- `npm test` — vitest (comparison / scoring / countColors / gameState / hints / symbology / dailySeed / dailyApi / clueSelection / generateClues)
 - `npm run build` — production build to `dist/` (set `BASE_PATH=/repo-name/` on GitHub Pages)
 - `npm run preview` — serve the production build
+- `npm run clues` — offline daily-clue generator: downloads Scryfall's `default_cards` bulk and writes `clues/clues.json` + `clues/clues.sql` (see `clues/README.md`)
 
 ## Manual QA against a local mock (default procedure)
 
@@ -470,36 +471,55 @@ Pitfalls that make this silently lie:
     would read ⚠️ on the board and ✅ in the share text.
 
 - **Pre-revealed daily clue** (`lib/game/reveal.js`, backend spec §3.7): every
-  daily answer carries `reveal: { property, value }` — one word of the target's
-  type line (`supertype`/`type`/`subtype`), chosen server-side per UTC day from
-  the card's own type-line words, so it is the same for everyone. `revealHints()`
-  turns it into a positive `type` hint (`t:kithkin`) seeded into `gatherHints`,
-  so the Hint link and the Possible-cards bar include it from the first guess,
-  and `GameBoard` counts that clue's constrained set once on load as the bar's
+  daily answer carries `reveal: { property, value }` — one fact about the
+  target, chosen offline by simulating a random player and stored by the
+  backend, so it is the same for everyone. The clue families are a type-line
+  word (`supertype`/`type`/`subtype`), a keyword, an oracle-text word/number, a
+  mana symbol, the mana value, rarity, release year, layout or set code.
+  **Color and color identity are never clue candidates** (the Colors row keeps
+  its per-face `colors` semantics). `revealHints()` maps each family to the
+  same hint kind its feedback row emits (`t:`, `kw:`, `o:`, `mana:`, `mv=`,
+  `r:`, `date=`, `layout:`, `set:`), seeded into `gatherHints`, so the Hint
+  link and the Possible-cards bar include it from the first guess, and
+  `GameBoard` counts that clue's constrained set once on load as the bar's
   starting value. `RevealClue.svelte` renders it above the guess input as plain
-  centered text — no tag, box or frame, so it reads as a line of copy rather
-  than a widget — as the sentence "Today we are guessing a Kithkin" / "an
-  Artifact", with the revealed word in bold accent so the clue reads as the
-  actionable part. The sentence is composed from `revealParts()` (lead /
-  article / value) rather than one string, so the component styles only the
-  word; `revealText()` stays the plain-text form for tests and non-markup
-  consumers, and a test pins the two to recompose identically. The article
-  comes from `articleFor()` — a phonetic test, not a
-  vowel test: ~24% of type-line token occurrences need "an", and the `u` split
-  is real (`a Unicorn` but `an Urza`). Every H-initial token is pronounced, so
-  `h` always takes "a"; a silent-h word would need adding. The clue is one
-  printed word, so a multi-word subtype arrives split (`Time Lord` → `Time`)
+  centered text — no tag, box or frame — as a property-specific sentence
+  ("Today we are guessing a Kithkin" / "a card with Flying" / "a card whose
+  text includes graveyard" / "a card with {1} in its mana cost"), with the
+  value in bold accent so the clue reads as the actionable part. The sentence
+  is composed from `revealParts()` (lead / article / value / suffix) rather
+  than one string, so the component styles only the value; `revealText()` stays
+  the plain-text form for tests and non-markup consumers, and a test pins the
+  two to recompose identically. For type-line words the article comes from
+  `articleFor()` — a phonetic test, not a vowel test: ~24% of type-line token
+  occurrences need "an", and the `u` split is real (`a Unicorn` but `an Urza`).
+  Every H-initial token is pronounced, so `h` always takes "a"; a silent-h word
+  would need adding. A multi-word subtype arrives split (`Time Lord` → `Time`)
   and the sentence can read "a Time" — accepted; don't "fix" it by
   reintroducing a label-plus-word layout. Known residue, 57 of 35,385 cards
   (0.16%): a plural token (`Creature — Elves`), a function word (`Lady of
   Proper Etiquette`), and the Un-set `Stickers` type. Filtering those belongs in
-  the backend's candidate pool, not in the copy. `dailyApi.js` parses
-  it defensively (missing/malformed → `null`, never a load failure) and caches it
-  under `mtg:daily-card:v2` — versioned so a pre-feature cached answer without a
-  clue is not reused for the rest of the day.
+  the candidate generator, not in the copy. `dailyApi.js` parses it defensively
+  (missing/malformed → `null`, never a load failure) and caches it under
+  `mtg:daily-card:v2` — versioned so a pre-feature cached answer without a clue
+  is not reused for the rest of the day.
 
-- **Guesses per game: 6** (`MAX_GUESSES` in `lib/game/gameState.js`, the one
-  place to tune it). The endgame share bar's width is **not** tied to it: a row
+- **Clue selection** (`lib/game/clueSelection.js`, `scripts/generate-clues.mjs`):
+  candidates come from the target's own properties (no color/identity), each
+  gets its card pool, and the pools are simulated in descending size with the
+  random strategy (a guess is compared by `compareCards`, distilled by
+  `gatherHints`, and the pool is filtered by the hints). The first pool with
+  P(win in 6) > 98% is selected (the largest pool that clears the bar); if none
+  clears it, the highest win rate wins (ties: higher histogram mode, then
+  larger pool). The generator downloads Scryfall's `default_cards` JSONL bulk,
+  builds the vintage-legal first-printing universe, resolves day+1/day+2 with
+  the backend's FNV-1a selection, and writes `clues/clues.json` +
+  `clues/clues.sql` for D1. Run it offline (`npm run clues`), never in a Worker
+  request.
+
+- **Guesses per game: 6** (`MAX_GUESSES` in `lib/game/gameState.js`; the
+  offline clue simulation mirrors it in `clueSelection.js`). The endgame share
+  bar's width is **not** tied to it: a row
   has one square per match level (`scoring.js SHARE_BLOCKS = MATCH_LEVELS = 6`),
   so the bar encodes closeness rather than the guess budget. The backend
   buckets wins 1..10 (`won_N_*` columns in D1); 7–10 simply stay zero under a

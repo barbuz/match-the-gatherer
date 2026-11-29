@@ -1,0 +1,604 @@
+{
+  "generated_at": "2026-11-29T17:32:46.471Z",
+  "policy_version": "clue-v1",
+  "bulk_version": "2026-11-29T10:06:25.324+00:00",
+  "universe_size": 41884,
+  "rows": [
+    {
+      "date": "2026-11-30",
+      "target": "Haldir, Lórien Lieutenant",
+      "oracle_id": "653217b1-1e92-49a7-81d9-fc4d70d4f27f",
+      "clue_type": "oracle",
+      "clue_value": "turn",
+      "second_type": null,
+      "second_value": null,
+      "random_win_rate": 0.987,
+      "mode_guess": 4,
+      "mean_guess": 4.107058426207362,
+      "median_guess": 4,
+      "pool_size": 14651,
+      "policy_version": "clue-v1",
+      "bulk_version": "2026-11-29T10:06:25.324+00:00",
+      "generated_at": "2026-11-29T17:30:45.375Z",
+      "universe_size": 41884
+    },
+    {
+      "date": "2026-12-01",
+      "target": "Repel the Abominable",
+      "oracle_id": "ed198c68-c219-469f-b133-737b060cfbfc",
+      "clue_type": "oracle",
+      "clue_value": "be dealt",
+      "second_type": null,
+      "second_value": null,
+      "random_win_rate": 0.984,
+      "mode_guess": 4,
+      "mean_guess": 3.9834010840108403,
+      "median_guess": 4,
+      "pool_size": 500,
+      "policy_version": "clue-v1",
+      "bulk_version": "2026-11-29T10:06:25.324+00:00",
+      "generated_at": "2026-11-29T17:32:46.471Z",
+      "universe_size": 41884
+    }
+  ],
+  "audit": [
+    {
+      "date": "2026-11-30",
+      "candidates": [
+        {
+          "property": "type",
+          "value": "Creature",
+          "poolSize": 24141
+        },
+        {
+          "property": "rarity",
+          "value": "rare",
+          "poolSize": 16020
+        },
+        {
+          "property": "oracle",
+          "value": "control",
+          "poolSize": 15172
+        },
+        {
+          "property": "oracle",
+          "value": "turn",
+          "poolSize": 14651
+        },
+        {
+          "property": "oracle",
+          "value": "enters",
+          "poolSize": 9484
+        },
+        {
+          "property": "manaSymbol",
+          "value": "{G}",
+          "poolSize": 8512
+        },
+        {
+          "property": "supertype",
+          "value": "Legendary",
+          "poolSize": 8266
+        },
+        {
+          "property": "oracle",
+          "value": "counter",
+          "poolSize": 6812
+        },
+        {
+          "property": "oracle",
+          "value": "end of turn",
+          "poolSize": 6572
+        },
+        {
+          "property": "oracle",
+          "value": "of turn",
+          "poolSize": 6572
+        },
+        {
+          "property": "oracle",
+          "value": "gain",
+          "poolSize": 6050
+        },
+        {
+          "property": "oracle",
+          "value": "counter on",
+          "poolSize": 4224
+        },
+        {
+          "property": "oracle",
+          "value": "1 counter",
+          "poolSize": 4072
+        },
+        {
+          "property": "released",
+          "value": "2023",
+          "poolSize": 3921
+        },
+        {
+          "property": "oracle",
+          "value": "1/+1 counter",
+          "poolSize": 3877
+        },
+        {
+          "property": "manaValue",
+          "value": "1",
+          "poolSize": 3561
+        },
+        {
+          "property": "oracle",
+          "value": "1 counter on",
+          "poolSize": 2859
+        },
+        {
+          "property": "oracle",
+          "value": "counters",
+          "poolSize": 2706
+        },
+        {
+          "property": "oracle",
+          "value": "counters on",
+          "poolSize": 2109
+        },
+        {
+          "property": "oracle",
+          "value": "vigilance",
+          "poolSize": 1698
+        },
+        {
+          "property": "oracle",
+          "value": "1 counters",
+          "poolSize": 1487
+        },
+        {
+          "property": "oracle",
+          "value": "1/+1 counters",
+          "poolSize": 1407
+        },
+        {
+          "property": "subtype",
+          "value": "Soldier",
+          "poolSize": 1351
+        },
+        {
+          "property": "oracle",
+          "value": "1 counters on",
+          "poolSize": 1280
+        },
+        {
+          "property": "keyword",
+          "value": "Vigilance",
+          "poolSize": 1133
+        },
+        {
+          "property": "oracle",
+          "value": "counters on it",
+          "poolSize": 1056
+        },
+        {
+          "property": "subtype",
+          "value": "Elf",
+          "poolSize": 890
+        },
+        {
+          "property": "oracle",
+          "value": "enters with",
+          "poolSize": 814
+        },
+        {
+          "property": "manaSymbol",
+          "value": "{X}",
+          "poolSize": 789
+        },
+        {
+          "property": "oracle",
+          "value": "control gain",
+          "poolSize": 588
+        },
+        {
+          "property": "oracle",
+          "value": "you control gain",
+          "poolSize": 586
+        },
+        {
+          "property": "set",
+          "value": "ltc",
+          "poolSize": 208
+        },
+        {
+          "property": "oracle",
+          "value": "enters with x",
+          "poolSize": 133
+        },
+        {
+          "property": "oracle",
+          "value": "vigilance and",
+          "poolSize": 96
+        },
+        {
+          "property": "oracle",
+          "value": "gain vigilance",
+          "poolSize": 81
+        },
+        {
+          "property": "oracle",
+          "value": "elves",
+          "poolSize": 64
+        },
+        {
+          "property": "oracle",
+          "value": "elves you",
+          "poolSize": 46
+        },
+        {
+          "property": "oracle",
+          "value": "elves you control",
+          "poolSize": 46
+        },
+        {
+          "property": "oracle",
+          "value": "other elves",
+          "poolSize": 19
+        },
+        {
+          "property": "oracle",
+          "value": "other elves you",
+          "poolSize": 18
+        },
+        {
+          "property": "oracle",
+          "value": "control gain vigilance",
+          "poolSize": 16
+        },
+        {
+          "property": "oracle",
+          "value": "gain vigilance and",
+          "poolSize": 15
+        },
+        {
+          "property": "oracle",
+          "value": "turn, other",
+          "poolSize": 10
+        },
+        {
+          "property": "oracle",
+          "value": "vigilance and get",
+          "poolSize": 8
+        },
+        {
+          "property": "oracle",
+          "value": "of turn, other",
+          "poolSize": 3
+        },
+        {
+          "property": "oracle",
+          "value": "counter on haldir",
+          "poolSize": 2
+        },
+        {
+          "property": "oracle",
+          "value": "haldir enters",
+          "poolSize": 2
+        },
+        {
+          "property": "oracle",
+          "value": "haldir enters with",
+          "poolSize": 2
+        },
+        {
+          "property": "oracle",
+          "value": "turn, other elves",
+          "poolSize": 2
+        }
+      ],
+      "simulated": [
+        {
+          "property": "type",
+          "value": "Creature",
+          "poolSize": 24141,
+          "pWin6": 0.968,
+          "mode": 4,
+          "mean": 4.3023415977961434,
+          "median": 4
+        },
+        {
+          "property": "rarity",
+          "value": "rare",
+          "poolSize": 16020,
+          "pWin6": 0.9443333333333334,
+          "mode": 5,
+          "mean": 4.447582068478645,
+          "median": 4
+        },
+        {
+          "property": "oracle",
+          "value": "control",
+          "poolSize": 15172,
+          "pWin6": 0.971,
+          "mode": 4,
+          "mean": 4.242018537590114,
+          "median": 4
+        },
+        {
+          "property": "oracle",
+          "value": "turn",
+          "poolSize": 14651,
+          "pWin6": 0.987,
+          "mode": 4,
+          "mean": 4.107058426207362,
+          "median": 4
+        }
+      ]
+    },
+    {
+      "date": "2026-12-01",
+      "candidates": [
+        {
+          "property": "oracle",
+          "value": "turn",
+          "poolSize": 14651
+        },
+        {
+          "property": "rarity",
+          "value": "uncommon",
+          "poolSize": 10905
+        },
+        {
+          "property": "manaSymbol",
+          "value": "{1}",
+          "poolSize": 9692
+        },
+        {
+          "property": "manaSymbol",
+          "value": "{W}",
+          "poolSize": 9164
+        },
+        {
+          "property": "manaValue",
+          "value": "2",
+          "poolSize": 8577
+        },
+        {
+          "property": "oracle",
+          "value": "damage",
+          "poolSize": 6381
+        },
+        {
+          "property": "type",
+          "value": "Instant",
+          "poolSize": 4313
+        },
+        {
+          "property": "oracle",
+          "value": "this turn",
+          "poolSize": 3500
+        },
+        {
+          "property": "released",
+          "value": "2016",
+          "poolSize": 1025
+        },
+        {
+          "property": "oracle",
+          "value": "dealt",
+          "poolSize": 1017
+        },
+        {
+          "property": "oracle",
+          "value": "prevent",
+          "poolSize": 610
+        },
+        {
+          "property": "oracle",
+          "value": "be dealt",
+          "poolSize": 500
+        },
+        {
+          "property": "oracle",
+          "value": "would be dealt",
+          "poolSize": 499
+        },
+        {
+          "property": "oracle",
+          "value": "damage that",
+          "poolSize": 467
+        },
+        {
+          "property": "oracle",
+          "value": "damage that would",
+          "poolSize": 449
+        },
+        {
+          "property": "oracle",
+          "value": "human",
+          "poolSize": 376
+        },
+        {
+          "property": "oracle",
+          "value": "prevent all",
+          "poolSize": 302
+        },
+        {
+          "property": "set",
+          "value": "emn",
+          "poolSize": 199
+        },
+        {
+          "property": "oracle",
+          "value": "all damage",
+          "poolSize": 191
+        },
+        {
+          "property": "oracle",
+          "value": "all damage that",
+          "poolSize": 169
+        },
+        {
+          "property": "oracle",
+          "value": "prevent all damage",
+          "poolSize": 151
+        },
+        {
+          "property": "oracle",
+          "value": "dealt this",
+          "poolSize": 100
+        },
+        {
+          "property": "oracle",
+          "value": "be dealt this",
+          "poolSize": 77
+        },
+        {
+          "property": "oracle",
+          "value": "dealt this turn",
+          "poolSize": 76
+        },
+        {
+          "property": "oracle",
+          "value": "sources",
+          "poolSize": 67
+        },
+        {
+          "property": "oracle",
+          "value": "turn by",
+          "poolSize": 52
+        },
+        {
+          "property": "oracle",
+          "value": "this turn by",
+          "poolSize": 51
+        },
+        {
+          "property": "oracle",
+          "value": "by non-human",
+          "poolSize": 1
+        },
+        {
+          "property": "oracle",
+          "value": "by non-human sources",
+          "poolSize": 1
+        },
+        {
+          "property": "oracle",
+          "value": "non-human sources",
+          "poolSize": 1
+        },
+        {
+          "property": "oracle",
+          "value": "turn by non-human",
+          "poolSize": 1
+        }
+      ],
+      "simulated": [
+        {
+          "property": "oracle",
+          "value": "turn",
+          "poolSize": 14651,
+          "pWin6": 0.5003333333333333,
+          "mode": 6,
+          "mean": 5.074616922051965,
+          "median": 5
+        },
+        {
+          "property": "rarity",
+          "value": "uncommon",
+          "poolSize": 10905,
+          "pWin6": 0.36233333333333334,
+          "mode": 6,
+          "mean": 5.232750689972401,
+          "median": 5
+        },
+        {
+          "property": "manaSymbol",
+          "value": "{1}",
+          "poolSize": 9692,
+          "pWin6": 0.405,
+          "mode": 6,
+          "mean": 5.134979423868312,
+          "median": 5
+        },
+        {
+          "property": "manaSymbol",
+          "value": "{W}",
+          "poolSize": 9164,
+          "pWin6": 0.37433333333333335,
+          "mode": 6,
+          "mean": 5.140694568121104,
+          "median": 5
+        },
+        {
+          "property": "manaValue",
+          "value": "2",
+          "poolSize": 8577,
+          "pWin6": 0.373,
+          "mode": 6,
+          "mean": 5.142984807864164,
+          "median": 5
+        },
+        {
+          "property": "oracle",
+          "value": "damage",
+          "poolSize": 6381,
+          "pWin6": 0.8706666666666667,
+          "mode": 5,
+          "mean": 4.771056661562022,
+          "median": 5
+        },
+        {
+          "property": "type",
+          "value": "Instant",
+          "poolSize": 4313,
+          "pWin6": 0.412,
+          "mode": 6,
+          "mean": 5.102750809061488,
+          "median": 5
+        },
+        {
+          "property": "oracle",
+          "value": "this turn",
+          "poolSize": 3500,
+          "pWin6": 0.759,
+          "mode": 5,
+          "mean": 4.828282828282828,
+          "median": 5
+        },
+        {
+          "property": "released",
+          "value": "2016",
+          "poolSize": 1025,
+          "pWin6": 0.9663333333333334,
+          "mode": 4,
+          "mean": 4.336667816488444,
+          "median": 4
+        },
+        {
+          "property": "oracle",
+          "value": "dealt",
+          "poolSize": 1017,
+          "pWin6": 0.9713333333333334,
+          "mode": 4,
+          "mean": 4.190116678105697,
+          "median": 4
+        },
+        {
+          "property": "oracle",
+          "value": "prevent",
+          "poolSize": 610,
+          "pWin6": 0.9766666666666667,
+          "mode": 4,
+          "mean": 4.0839590443686005,
+          "median": 4
+        },
+        {
+          "property": "oracle",
+          "value": "be dealt",
+          "poolSize": 500,
+          "pWin6": 0.984,
+          "mode": 4,
+          "mean": 3.9834010840108403,
+          "median": 4
+        }
+      ]
+    }
+  ]
+}

@@ -268,6 +268,12 @@ export function hintToClause(hint,) {
       return `${negated ? '-' : ''}layout:${quoteIfNeeded(String(value).toLowerCase())}`;
     case 'mana':
       return negated ? `mana!=${value}` : `mana=${value}`;
+    case 'manaSymbol':
+      // `mana:` accepts a partial cost, so `mana:{1}` matches every cost that
+      // contains that symbol (verified against the live API).
+      return `${negated ? '-' : ''}mana:${value}`;
+    case 'set':
+      return `${negated ? '-' : ''}set:${quoteIfNeeded(String(value).toLowerCase())}`;
     case 'manaValue':
       return negated ? `mv!=${value}` : `mv=${value}`;
     case 'power': {
