@@ -17,9 +17,10 @@
  * has power tokens [3]and toughness tokens [2];if its other face is
  * 4/5 the lists become [3,4]and [2,5]..
  *
- * Colorless cards carry an explicit 'colorless' token in their color list
- * and cards with no mana cost carry an explicit '(no mana cost)' token
- * so neither property can collapse to an empty list..
+ * A card with any colorless face carries an explicit 'colorless' token in its
+ * color list (matching Scryfall's per-face `c:colorless`), and cards with no
+ * mana cost carry an explicit '(no mana cost)' token, so neither property can
+ * collapse to an empty list..
  *
  * - status: 'correct' | 'wrong'
  * - correct: guessed tokens that match the target (shown highlighted)
@@ -145,9 +146,25 @@ export function manaCostTokens(card) {
   return out;
 }
 
+/**
+ * Color tokens of a card, mirroring Scryfall's per-face `c:` indexing.
+ *
+ * `c:X` matches when ANY face has color X, and `c:colorless` matches when ANY
+ * face has no colors — so a card with one colorless face and one colored face
+ * is both "colorless" and that color. A face that omits `colors` (the
+ * "combined" layouts: split, adventure, flip; some transforming back faces)
+ * inherits the card-level set, exactly as the Colors row renders it. The
+ * card-level colors are added too, so a value that only exists there is kept.
+ */
 export function colorTokens(card) {
-  const colors = collect(card, (f) => f.colors ?? []);
-  return colors.length > 0 ? colors : [COLORLESS];
+  const cardColors = Array.isArray(card?.colors) ? card.colors : [];
+  const out = [];
+  for (const f of facesOf(card)) {
+    const colors = Array.isArray(f?.colors) ? f.colors : cardColors;
+    addUnique(out, colors.length > 0 ? colors : [COLORLESS]);
+  }
+  addUnique(out, cardColors);
+  return out.length > 0 ? out : [COLORLESS];
 }
 
 export function typeTokens(card) {
@@ -558,24 +575,27 @@ function line(key, label, segments, extra = {}) {
 }
 
 function colorLine(key, label, guessCard, targetCard) {
-  const t = colorTokens(targetCard);
-  const targetSet = new Set(t);
+  const targetSet = new Set(colorTokens(targetCard));
   const status = (c) => (targetSet.has(c) ? 'correct' : 'wrong');
   const faces = facesOf(guessCard);
-  // Scryfall omits a face's `colors` on the "combined" layouts (split,
-  // adventure, flip) and on some transforming back faces, leaving the color
-  // only at the card level. When NO face carries its own set, show that single
-  // card-level set once (no `//`): Twinmaw Stormbrood renders `W`, not
-  // `colorless // colorless`. Otherwise each face renders its own set, joined
-  // with `//` (Delver of Secrets → `U // U`); a face that alone lacks `colors`
-  // inherits the card-level set rather than a `colorless` placeholder.
-  if (!faces.some((f) => (f.colors ?? []).length > 0)) {
-    const cardColors = (guessCard.colors ?? []).length > 0 ? guessCard.colors : [COLORLESS];
-    return line(key, label, cardColors.map((c) => ({ text: c, status: status(c) })));
+  const cardColors = Array.isArray(guessCard?.colors) ? guessCard.colors : [];
+  // A face that omits `colors` (the "combined" layouts: split, adventure, flip;
+  // some transforming back faces) inherits the card-level set. Only when NO
+  // face carries its own `colors` do we show that single card-level set once,
+  // with no `//` (Twinmaw Stormbrood → `W`, not `colorless // colorless`).
+  const anyExplicit = faces.some((f) => Array.isArray(f?.colors));
+  const faceSets = faces.map((f) => (Array.isArray(f?.colors) ? f.colors : cardColors));
+  if (!anyExplicit) {
+    const shown = cardColors.length > 0 ? cardColors : [COLORLESS];
+    return line(key, label, shown.map((c) => ({ text: c, status: status(c) })));
   }
-  const fallback = (guessCard.colors ?? []).length > 0 ? guessCard.colors : [];
-  const segments = joinFaces(faces.map((f) => {
-    const fc = f.colors ?? fallback;
+  // All faces colorless: one token, never `colorless // colorless`.
+  if (faceSets.every((s) => s.length === 0)) {
+    return line(key, label, [{ text: COLORLESS, status: status(COLORLESS) }]);
+  }
+  // Otherwise each face renders its own set, joined with `//`; a face with an
+  // explicit empty set renders `colorless` in place (Elbrus → `colorless // B`).
+  const segments = joinFaces(faceSets.map((fc) => {
     if (fc.length === 0) return [{ text: COLORLESS, status: status(COLORLESS) }];
     return fc.map((c) => ({ text: c, status: status(c) }));
   }));

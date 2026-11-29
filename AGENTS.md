@@ -270,17 +270,21 @@ Pitfalls that make this silently lie:
   exact date, the sentence is dropped altogether — the dashed date chip already
   says it. `noteBold` is what `hints.js` turns into `date<` / `date>`.
 
-- The **Colors** row is per-face **only when a face carries its own `colors`**.
-  Scryfall omits the field from every face of the "combined" layouts (split,
-  adventure, flip) and from some transforming back faces, leaving the color only
-  at the card level. When no face has `colors`, the row shows that single
-  card-level set once, with **no `//`** (`Twinmaw Stormbrood` → `W`, not
-  `colorless // colorless`); a card-level-empty set still renders the explicit
-  `colorless` token. Otherwise each face renders its own set joined by `//`
-  (`Delver of Secrets` → `U // U`), and a face that alone lacks `colors` inherits
-  the card-level set instead of a `colorless` placeholder (`Search for Azcanta`
-  → `U // U`). This is display only: `colorTokens()` already unions the faces with the
-  card-level field, so hints and the match score were never affected.
+- The **Colors** row and `colorTokens()` mirror Scryfall's **per-face** `c:`
+  semantics: `c:X` matches when ANY face has X, and `c:colorless` matches when
+  ANY face has no colors. A face that omits `colors` (the "combined" layouts:
+  split, adventure, flip; some transforming back faces) inherits the card-level
+  set, so `Twinmaw Stormbrood` is `W`, not `colorless`. When no face carries its
+  own `colors`, the row shows that single card-level set once, with **no `//`**;
+  a card-level-empty set still renders the explicit `colorless` token. When all
+  faces are colorless the row shows one `colorless`, never
+  `colorless // colorless`; otherwise each face renders its own set joined by
+  `//` (`Delver of Secrets` → `U // U`), and an explicitly empty face renders
+  `colorless` in place (`Elbrus` → `colorless // B`). A card with one colorless
+  face and one colored face is therefore **both** `colorless` and that color,
+  exactly as `c:colorless` and `c:b` both match it. `colorTokens()` feeds the
+  row, the hints and the match score, so all three agree; the hints emit
+  `c:colorless` / `-c:colorless` like any other color (never `c=`).
 
 - Hints (`src/lib/game/hints.js`): `gatherHints()` distills every guess's feedback into a
   deduplicated minimal hint list; `buildScryfallSearchUrl()` turns it into a

@@ -123,10 +123,11 @@ export function gatherHints(guesses, baseHints = []) {
           // every guessed color is on the target, not that they are the only
           // colors, so `c=` would over-constrain (a B,G row against a B,G,U
           // target must not exclude U). Emit contains hints per color instead.
-          const coloredCorrect = (r.correct ?? []).filter((v) => v !== 'colorless');
-          const coloredWrong = (r.wrong ?? []).filter((v) => v !== 'colorless');
-          pushSetValues(coloredCorrect, 'color');
-          pushSetValues(coloredWrong, 'color', true);
+          // `colorless` is an ordinary token under Scryfall's per-face `c:`
+          // semantics (`c:colorless` matches a card with any colorless face),
+          // so it becomes a normal clause too.
+          pushSetValues(r.correct ?? [], 'color');
+          pushSetValues(r.wrong ?? [], 'color', true);
           break;
         }
         case 'type':
