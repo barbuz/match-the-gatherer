@@ -60,18 +60,13 @@ the single tunable constant) to identify the target card.
   the clue flavourful; a curated set of broad oracle words is banned (colors,
   `card`/`cards`, `creature`/`creatures`, `create`, `cost`/`costs`, `mana`,
   `play`, `cast`, `hand`, `library`, `owner`, `turn`, `spell`, etc.; the full
-  sorted list is `BANNED_ORACLE_WORDS`). **Color
+  policy lives in the backend clue generator, backend spec §3.7). **Color
   and color identity are not candidates**: the
   Colors row keeps its per-face `colors` semantics, and a color clue would
   duplicate that row without adding a new kind of information.
-- The clue is selected offline by simulating a random player: each candidate
-  gets its card pool, pools are tried largest first, and simulation stops once
-  the next pool is below 1% of the eligible pool mass found so far (no cutoff
-  until an eligible pool exists). Among the
-  simulated candidates with P(win in 6) > 90%, one is picked at random with
-  probability proportional to its pool size; if none clears the bar, the
-  highest win rate wins. The selected clue is stored by the backend for the day
-  (§5), so the client never runs the simulation.
+- The clue is selected by the backend's offline generator and stored for the
+  day (§5); the client never runs the simulation. Candidate policy and the
+  random-player simulation live in backend spec §3.7.
 - A type-line word is a **single printed word**, so a multi-word subtype
   arrives split (`Time Lord` → `Time` or `Lord`) and can read *“… a Time”*;
   Scryfall's `t:` matches either part, so the clue stays sound.

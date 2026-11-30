@@ -4,10 +4,9 @@ Wordle-style MTG daily guessing game (Svelte PWA). Spec: `match-the-gatherer-spe
 
 ## Commands
 
-- `npm test` — vitest (comparison / scoring / countColors / gameState / hints / symbology / dailySeed / dailyApi / clueSelection / generateClues)
+- `npm test` — vitest (comparison / scoring / countColors / gameState / hints / symbology / dailySeed / dailyApi / reveal)
 - `npm run build` — production build to `dist/` (set `BASE_PATH=/repo-name/` on GitHub Pages)
 - `npm run preview` — serve the production build
-- `npm run clues` — offline daily-clue generator: downloads Scryfall's `default_cards` bulk and writes `clues/clues.json` + `clues/clues.sql` (see `clues/README.md`)
 
 ## Manual QA against a local mock (default procedure)
 
@@ -484,8 +483,8 @@ Pitfalls that make this silently lie:
   and multi-word oracle phrases are deliberately excluded, and a curated set of
   broad oracle words is banned (colors, `card`/`cards`, `creature`/`creatures`,
   `create`, `cost`/`costs`, `mana`, `play`, `cast`, `hand`, `library`, `owner`,
-  `turn`, `spell`, etc.; the full sorted list is `BANNED_ORACLE_WORDS` in
-  `clueSelection.js`). **Color and color
+  `turn`, `spell`, etc.; the full policy lives in the backend's clue
+  generator). **Color and color
   identity are never clue candidates** (the Colors row keeps its per-face
   `colors` semantics). `revealHints()` maps each family to the same hint kind
   its feedback row emits (`t:`, `kw:`, `o:`; the older `mana:`, `mv=`, `r:`,
@@ -514,24 +513,15 @@ Pitfalls that make this silently lie:
   `mtg:daily-card:v2` — versioned so a pre-feature cached answer without a clue
   is not reused for the rest of the day.
 
-- **Clue selection** (`lib/game/clueSelection.js`, `scripts/generate-clues.mjs`):
-  candidates come from the target's own properties (no color/identity), each
-  gets its card pool, and the pools are simulated in descending size with the
-  random strategy (a guess is compared by `compareCards`, distilled by
-  `gatherHints`, and the pool is filtered by the hints). Pools are simulated
-  largest first until the next pool is below 1% of the eligible pool mass found
-  so far (there is no cutoff until an eligible pool exists). Among the
-  simulated candidates with P(win in 6) > 90%, one is picked at
-  random with probability proportional to its pool size; if none clears the
-  bar, the highest win rate wins (ties: higher histogram mode, then larger
-  pool). The generator downloads Scryfall's `default_cards` JSONL bulk,
-  builds the vintage-legal first-printing universe, resolves day+1/day+2 with
-  the backend's FNV-1a selection, and writes `clues/clues.json` +
-  `clues/clues.sql` for D1. Run it offline (`npm run clues`), never in a Worker
-  request.
+- **Clue selection lives in the backend.** The daily clue is generated offline
+  by the backend's `scripts/generate-clues.ts` (`Generate daily clues` workflow,
+  12:00 UTC) and stored in `daily_clues`. The client never picks the clue: it
+  receives `reveal` from `GET /api/daily/<date>`, renders it, and seeds it into
+  `gatherHints`. Candidate policy, banlist and the random-player simulation are
+  documented in the backend spec §3.7.
 
 - **Guesses per game: 6** (`MAX_GUESSES` in `lib/game/gameState.js`; the
-  offline clue simulation mirrors it in `clueSelection.js`). The endgame share
+  backend clue generator mirrors it). The endgame share
   bar's width is **not** tied to it: a row
   has one square per match level (`scoring.js SHARE_BLOCKS = MATCH_LEVELS = 6`),
   so the bar encodes closeness rather than the guess budget. The backend

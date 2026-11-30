@@ -9,8 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "mock": "node scripts/mock-server.mjs",
-    "icons": "node scripts/gen-icons.mjs",
-    "clues": "node scripts/generate-clues.mjs"
+    "icons": "node scripts/gen-icons.mjs"
   },
   "dependencies": {
     "idb-keyval": "^6.2.1",
