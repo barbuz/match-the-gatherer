@@ -54,13 +54,16 @@ the single tunable constant) to identify the target card.
   **keyword**, and a **single oracle-text word or multi-digit number**. The
   mechanical families (mana symbols, mana value, rarity, release year, layout,
   set code) and multi-word oracle phrases are excluded to keep the clue
-  flavourful; the broad oracle words `creature`, `maximum`, `hand`, `card` and
-  `control` are banned. **Color and color identity are not candidates**: the
+  flavourful; a curated set of broad oracle words is banned (colors,
+  `card`/`cards`, `creature`/`creatures`, `create`, `hand`, `library`, `owner`,
+  `turn`, `spell`, etc.; the full sorted list is `BANNED_ORACLE_WORDS`). **Color
+  and color identity are not candidates**: the
   Colors row keeps its per-face `colors` semantics, and a color clue would
   duplicate that row without adding a new kind of information.
 - The clue is selected offline by simulating a random player: each candidate
   gets its card pool, pools are tried largest first, and simulation stops once
-  the next pool is below 1% of the total candidate pool mass. Among the
+  the next pool is below 1% of the eligible pool mass found so far (no cutoff
+  until an eligible pool exists). Among the
   simulated candidates with P(win in 6) > 90%, one is picked at random with
   probability proportional to its pool size; if none clears the bar, the
   highest win rate wins. The selected clue is stored by the backend for the day

@@ -477,9 +477,11 @@ Pitfalls that make this silently lie:
   flavour-first families: a type-line word (`supertype`/`type`/`subtype`), a
   keyword, and a single oracle-text word or multi-digit number. The mechanical
   families (mana symbols, mana value, rarity, release year, layout, set code)
-  and multi-word oracle phrases are deliberately excluded, and the broad oracle
-  words `creature`, `maximum`, `hand`, `card` and `control` are banned. **Color
-  and color identity are never clue candidates** (the Colors row keeps its per-face
+  and multi-word oracle phrases are deliberately excluded, and a curated set of
+  broad oracle words is banned (colors, `card`/`cards`, `creature`/`creatures`,
+  `create`, `hand`, `library`, `owner`, `turn`, `spell`, etc.; the full sorted
+  list is `BANNED_ORACLE_WORDS` in `clueSelection.js`). **Color and color
+  identity are never clue candidates** (the Colors row keeps its per-face
   `colors` semantics). `revealHints()` maps each family to the same hint kind
   its feedback row emits (`t:`, `kw:`, `o:`; the older `mana:`, `mv=`, `r:`,
   `date=`, `layout:`, `set:` families are still accepted for cached answers),
@@ -512,8 +514,9 @@ Pitfalls that make this silently lie:
   gets its card pool, and the pools are simulated in descending size with the
   random strategy (a guess is compared by `compareCards`, distilled by
   `gatherHints`, and the pool is filtered by the hints). Pools are simulated
-  largest first until the next pool is below 1% of the total candidate pool
-  mass. Among the simulated candidates with P(win in 6) > 90%, one is picked at
+  largest first until the next pool is below 1% of the eligible pool mass found
+  so far (there is no cutoff until an eligible pool exists). Among the
+  simulated candidates with P(win in 6) > 90%, one is picked at
   random with probability proportional to its pool size; if none clears the
   bar, the highest win rate wins (ties: higher histogram mode, then larger
   pool). The generator downloads Scryfall's `default_cards` JSONL bulk,

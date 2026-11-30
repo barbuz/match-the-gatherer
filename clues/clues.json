@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-11-30T10:17:42.067Z",
-  "policy_version": "clue-v3",
+  "generated_at": "2026-11-30T11:37:14.601Z",
+  "policy_version": "clue-v4",
   "bulk_version": "2026-11-30T10:06:28.069+00:00",
   "universe_size": 41884,
   "rows": [
@@ -9,35 +9,35 @@
       "target": "Repel the Abominable",
       "oracle_id": "ed198c68-c219-469f-b133-737b060cfbfc",
       "clue_type": "oracle",
-      "clue_value": "prevent",
+      "clue_value": "human",
       "second_type": null,
       "second_value": null,
-      "random_win_rate": 0.9696666666666667,
-      "mode_guess": 4,
-      "mean_guess": 4.108628394637332,
-      "median_guess": 4,
-      "pool_size": 610,
-      "policy_version": "clue-v3",
+      "random_win_rate": 1,
+      "mode_guess": 3,
+      "mean_guess": 3.2653333333333334,
+      "median_guess": 3,
+      "pool_size": 376,
+      "policy_version": "clue-v4",
       "bulk_version": "2026-11-30T10:06:28.069+00:00",
-      "generated_at": "2026-11-30T10:15:23.965Z",
+      "generated_at": "2026-11-30T11:34:50.074Z",
       "universe_size": 41884
     },
     {
       "date": "2026-12-02",
       "target": "Ensign Harry Kim, Operations",
       "oracle_id": "d9bc0f83-c522-44c9-baa6-fffdeb02a0f5",
-      "clue_type": "supertype",
-      "clue_value": "Legendary",
+      "clue_type": "type",
+      "clue_value": "Creature",
       "second_type": null,
       "second_value": null,
-      "random_win_rate": 1,
-      "mode_guess": 3,
-      "mean_guess": 3.4726666666666666,
-      "median_guess": 3,
-      "pool_size": 8266,
-      "policy_version": "clue-v3",
+      "random_win_rate": 0.999,
+      "mode_guess": 4,
+      "mean_guess": 3.637971304637971,
+      "median_guess": 4,
+      "pool_size": 24141,
+      "policy_version": "clue-v4",
       "bulk_version": "2026-11-30T10:06:28.069+00:00",
-      "generated_at": "2026-11-30T10:17:42.067Z",
+      "generated_at": "2026-11-30T11:37:14.601Z",
       "universe_size": 41884
     }
   ],
@@ -47,11 +47,6 @@
       "candidates": [
         {
           "property": "oracle",
-          "value": "turn",
-          "poolSize": 14651
-        },
-        {
-          "property": "oracle",
           "value": "damage",
           "poolSize": 6381
         },
@@ -59,11 +54,6 @@
           "property": "type",
           "value": "Instant",
           "poolSize": 4313
-        },
-        {
-          "property": "oracle",
-          "value": "dealt",
-          "poolSize": 1017
         },
         {
           "property": "oracle",
@@ -84,47 +74,29 @@
       "simulated": [
         {
           "property": "oracle",
-          "value": "turn",
-          "poolSize": 14651,
-          "pWin6": 0.5003333333333333,
-          "mode": 6,
-          "mean": 5.074616922051965,
-          "median": 5
-        },
-        {
-          "property": "oracle",
           "value": "damage",
           "poolSize": 6381,
-          "pWin6": 0.8813333333333333,
+          "pWin6": 0.871,
           "mode": 5,
-          "mean": 4.793872919818457,
+          "mean": 4.802908534251817,
           "median": 5
         },
         {
           "property": "type",
           "value": "Instant",
           "poolSize": 4313,
-          "pWin6": 0.39966666666666667,
+          "pWin6": 0.4046666666666667,
           "mode": 6,
-          "mean": 5.1192660550458715,
+          "mean": 5.144151565074135,
           "median": 5
-        },
-        {
-          "property": "oracle",
-          "value": "dealt",
-          "poolSize": 1017,
-          "pWin6": 0.972,
-          "mode": 4,
-          "mean": 4.1937585733882035,
-          "median": 4
         },
         {
           "property": "oracle",
           "value": "prevent",
           "poolSize": 610,
-          "pWin6": 0.9696666666666667,
+          "pWin6": 0.9756666666666667,
           "mode": 4,
-          "mean": 4.108628394637332,
+          "mean": 4.102152374444824,
           "median": 4
         },
         {
@@ -133,7 +105,16 @@
           "poolSize": 376,
           "pWin6": 1,
           "mode": 3,
-          "mean": 3.2373333333333334,
+          "mean": 3.2653333333333334,
+          "median": 3
+        },
+        {
+          "property": "oracle",
+          "value": "sources",
+          "poolSize": 67,
+          "pWin6": 1,
+          "mode": 3,
+          "mean": 3.0193333333333334,
           "median": 3
         }
       ]
@@ -170,11 +151,6 @@
           "property": "subtype",
           "value": "Human",
           "poolSize": 6431
-        },
-        {
-          "property": "oracle",
-          "value": "creatures",
-          "poolSize": 5481
         },
         {
           "property": "oracle",
@@ -264,20 +240,11 @@
         },
         {
           "property": "oracle",
-          "value": "creatures",
-          "poolSize": 5481,
-          "pWin6": 0.9986666666666667,
-          "mode": 3,
-          "mean": 3.6084779706275034,
-          "median": 4
-        },
-        {
-          "property": "oracle",
           "value": "draw",
           "poolSize": 5410,
-          "pWin6": 1,
+          "pWin6": 0.9993333333333333,
           "mode": 3,
-          "mean": 3.4736666666666665,
+          "mean": 3.4659773182121416,
           "median": 3
         },
         {
@@ -286,7 +253,7 @@
           "poolSize": 2739,
           "pWin6": 1,
           "mode": 3,
-          "mean": 3.283333333333333,
+          "mean": 3.2583333333333333,
           "median": 3
         },
         {
@@ -295,16 +262,16 @@
           "poolSize": 2706,
           "pWin6": 1,
           "mode": 3,
-          "mean": 3.1773333333333333,
+          "mean": 3.174,
           "median": 3
         },
         {
           "property": "oracle",
           "value": "remove",
           "poolSize": 844,
-          "pWin6": 1,
+          "pWin6": 0.9996666666666667,
           "mode": 3,
-          "mean": 3.183333333333333,
+          "mean": 3.155385128376125,
           "median": 3
         }
       ]

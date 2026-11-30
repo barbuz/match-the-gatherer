@@ -108,9 +108,21 @@ describe('buildClueCandidates', () => {
   });
 
   it('bans the broad oracle words but keeps the type-line word', () => {
-    const card = { ...GOBLIN, oracle_text: 'Creature maximum hand card control' };
+    const card = {
+      ...GOBLIN,
+      oracle_text:
+        'Creature creatures create beginning step black white blue green red ' +
+        'card cards library owner dealt turn reveal long spell unless opponent ' +
+        'player lose gains maximum hand control',
+    };
     const candidates = buildClueCandidates(card);
-    for (const word of ['creature', 'maximum', 'hand', 'card', 'control']) {
+    const banned = [
+      'beginning', 'black', 'blue', 'card', 'cards', 'control', 'create',
+      'creature', 'creatures', 'dealt', 'gains', 'green', 'hand', 'library',
+      'long', 'lose', 'maximum', 'opponent', 'owner', 'player', 'red',
+      'reveal', 'spell', 'step', 'turn', 'unless', 'white',
+    ];
+    for (const word of banned) {
       expect(candidates.some((c) => c.property === 'oracle' && c.value === word)).toBe(false);
     }
     expect(candidates.some((c) => c.property === 'type' && c.value === 'Creature')).toBe(true);
@@ -301,13 +313,21 @@ describe('pickClue', () => {
     expect(pickClue([row('a', 0.7, 10, 2), row('b', 0.7, 5, 2)], { threshold: 0.98 }).selected.value).toBe('a');
   });
 
-  it('stops simulating once the next pool is below 1% of the pool mass', () => {
+  it('stops simulating once the next pool is below 1% of the eligible pool mass', () => {
     const { audit } = pickClue([row('big', 0.99, 1000), row('tiny', 0.99, 5)], {
       threshold: 0.9,
       rng: () => 0,
-      totalPoolSize: 1005,
     });
     expect(audit.map((r) => r.value)).toEqual(['big']);
+  });
+
+  it('does not cut before an eligible pool exists', () => {
+    const { audit, selected } = pickClue([row('small', 0.5, 5), row('tiny', 0.99, 1)], {
+      threshold: 0.9,
+      rng: () => 0,
+    });
+    expect(audit.map((r) => r.value)).toEqual(['small', 'tiny']);
+    expect(selected.value).toBe('tiny');
   });
 
   it('returns null for an empty candidate list', () => {
