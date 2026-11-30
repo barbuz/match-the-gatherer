@@ -9,6 +9,7 @@
    * `game/reveal.js`, `game/consistency.js`).
    */
   import { revealParts } from '../game/reveal.js';
+  import ManaText from './ManaText.svelte';
 
   /** `{ property, value }` from the daily answer, or null when none is present. */
   export let reveal = null;
@@ -19,7 +20,7 @@
 {#if parts}
   <div class="reveal" role="note">
     <p class="text">
-      {parts.lead}{#if parts.article} {parts.article}{/if} <strong class="word">{parts.value}</strong>{parts.suffix}
+      {parts.lead}{#if parts.article}{' '}{parts.article}{/if}{' '}<strong class="word"><ManaText text={parts.value} /></strong>{parts.suffix}
     </p>
   </div>
 {/if}
@@ -38,5 +39,11 @@
     color: var(--accent);
     font-weight: 700;
     font-size: 1.15em;
+  }
+  .word :global(.mana-img) {
+    width: 1.15em;
+    height: 1.15em;
+    display: inline-block;
+    vertical-align: -0.15em;
   }
 </style>

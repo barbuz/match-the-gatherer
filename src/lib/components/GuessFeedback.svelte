@@ -4,6 +4,7 @@
   import { scoreGuess } from '../game/scoring.js';
   import { conflictTokens } from '../game/consistency.js';
   import MatchMeter from './MatchMeter.svelte';
+  import ManaText from './ManaText.svelte';
 
   export let entry; // { card, results }
   export let targetCard = null;
@@ -67,7 +68,7 @@
                    braces keep their printed position with no special highlight.
                    Any enclosing quotes are drawn outside the frame so the token
                    border hugs the text, not the quotes. -->
-              <span class="oracle-wrap">{#if seg.quotes === 'open' || seg.quotes === 'both'}<span class="oracle-quote">"</span>{/if}<span class="oracle-token {seg.status}" class:mistake={conflictMarks[r.key]?.segments.has(i)}>{seg.text}</span>{#if seg.quotes === 'close' || seg.quotes === 'both'}<span class="oracle-quote">"</span>{/if}</span>
+              <span class="oracle-wrap">{#if seg.quotes === 'open' || seg.quotes === 'both'}<span class="oracle-quote">"</span>{/if}<span class="oracle-token {seg.status}" class:mistake={conflictMarks[r.key]?.segments.has(i)}><ManaText text={seg.text} /></span>{#if seg.quotes === 'close' || seg.quotes === 'both'}<span class="oracle-quote">"</span>{/if}</span>
             {:else if seg.token}
               {#if $symbols && manaParts(seg.text)}
                 <span class="val mana {seg.status}" class:mistake={conflictMarks[r.key]?.segments.has(i)}>
@@ -104,7 +105,7 @@
               <span
                 class="val missing"
                 title="{m.kind === 'manaValue' ? 'Mana value' : 'Value'} known from an earlier clue: {m.text}"
-              >{m.text}</span>
+              ><ManaText text={m.text} /></span>
             {/if}
           {/each}
         </span>
@@ -238,7 +239,8 @@
   .mana-img {
     width: 1em;
     height: 1em;
-    display: block;
+    display: inline-block;
+    vertical-align: -0.15em;
   }
   .pt-sep {
     color: var(--muted);

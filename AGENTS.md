@@ -188,7 +188,11 @@ Pitfalls that make this silently lie:
   fetched once at module import (fire-and-forget), cached in localStorage
   (`mtg:card-symbols`) and mirrored in a `$symbols` store. Consumers render images
   only when the map is loaded and fall back to the ascii `{..}` placeholder otherwise
-  (`manaParts()`).
+  (`manaParts()`). Oracle-text chips and the pre-revealed clue use `ManaText.svelte`
+  + `manaTextParts()` instead: mixed text is split into plain runs and symbol
+  images, so `{T}: Add {G}.` keeps its words and renders both symbols, while
+  `{3}{G}` renders two adjacent images and stays one compared clue token. Unknown
+  symbols stay literal; no map means the original text is shown.
 
 - Daily pick: FNV-1a(UTC 'YYYY-MM-DD') % names.length → deterministic, but the
   **server** is the source of truth for the served card (see above).
