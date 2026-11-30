@@ -161,16 +161,18 @@ describe('buildClueCandidates', () => {
         'Creature creatures create beginning step black white blue green red ' +
         'card cards library owner dealt turn reveal long spell unless opponent ' +
         'player lose gains maximum hand control cost costs mana value spend ' +
-        'order rest play cast controls becomes doesn pays',
+        'order rest play cast controls becomes doesn pays instead didn puts ' +
+        'turns otherwise',
     };
     const candidates = buildClueCandidates(card);
     const banned = [
       'becomes', 'beginning', 'black', 'blue', 'card', 'cards', 'cast',
       'control', 'controls', 'cost', 'costs', 'create', 'creature',
-      'creatures', 'dealt', 'doesn', 'gains', 'green', 'hand', 'library',
-      'long', 'lose', 'mana', 'maximum', 'opponent', 'order', 'owner', 'pays',
-      'play', 'player', 'red', 'rest', 'reveal', 'spell', 'spend', 'step',
-      'turn', 'unless', 'value', 'white',
+      'creatures', 'dealt', 'didn', 'doesn', 'gains', 'green', 'hand',
+      'instead', 'library', 'long', 'lose', 'mana', 'maximum', 'opponent',
+      'order', 'otherwise', 'owner', 'pays', 'play', 'player', 'puts', 'red',
+      'rest', 'reveal', 'spell', 'spend', 'step', 'turn', 'turns', 'unless',
+      'value', 'white',
     ];
     for (const word of banned) {
       expect(candidates.some((c) => c.property === 'oracle' && c.value === word)).toBe(false);
