@@ -1,8 +1,8 @@
 <script>
   /**
    * The day's pre-revealed clue (spec §3, backend spec §3.7), shown above the
-   * guess input for the whole daily game: one type-line word, keyword, text
-   * word or another card property.
+   * guess input for the whole daily game: one type-line word, keyword or text
+   * word.
    *
    * It is a real clue, not decoration — the Hint link and the match count
    * include it, and a guess that lacks it counts as a mistake (see

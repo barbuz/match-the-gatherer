@@ -61,7 +61,7 @@
       <ol class="steps">
         <li>
           <strong>Start from the daily clue.</strong> Every day begins with one fact about the target
-          already revealed — a type-line word, keyword, text word or another property, e.g.
+          already revealed — a type-line word, keyword or text word, e.g.
           <em>“Today we are guessing a Kithkin”</em> or <em>“a card with Flying”</em>. It is a real
           clue: the Hint search counts it, and a guess that lacks it goes against what you were told.
         </li>

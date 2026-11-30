@@ -33,7 +33,7 @@ import { seedFromDateKey, utcDateKey } from '../src/lib/game/dailySeed.js';
 
 const SCRYFALL = 'https://api.scryfall.com';
 const USER_AGENT = 'match-the-gatherer-clue-generator/1.0';
-const POLICY_VERSION = 'clue-v1';
+const POLICY_VERSION = 'clue-v2';
 const CACHE_DIR = '.clue-cache';
 
 /** Layouts that are not real, playable cards (tokens, emblems, art, …). */

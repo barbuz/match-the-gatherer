@@ -48,15 +48,16 @@ the single tunable constant) to identify the target card.
   chosen by the backend and identical for every player (§5), and rendered as a
   property-specific sentence: *“Today we are guessing a Kithkin”* / *“an
   Artifact”* / *“a card with Flying”* / *“a card whose text includes
-  graveyard”* / *“a card with {1} in its mana cost”*. Type-line words use a
-  phonetic article (`articleFor()`: `a Unicorn` but `an Urza`); the other
-  families carry no article.
+  graveyard”*. Type-line words use a phonetic article (`articleFor()`: `a
+  Unicorn` but `an Urza`); the other families carry no article.
 - The clue families are a **type-line word** (`supertype`/`type`/`subtype`), a
-  **keyword**, an **oracle-text word or number**, a **mana symbol**, the
-  **mana value**, **rarity**, **release year**, **layout** or **set code**.
-  **Color and color identity are not candidates**: the Colors row keeps its
-  per-face `colors` semantics, and a color clue would duplicate that row
-  without adding a new kind of information.
+  **keyword**, and a **single oracle-text word or multi-digit number**. The
+  mechanical families (mana symbols, mana value, rarity, release year, layout,
+  set code) and multi-word oracle phrases are excluded to keep the clue
+  flavourful; the oracle word `creature` is banned because its pool is more
+  than half the universe. **Color and color identity are not candidates**: the
+  Colors row keeps its per-face `colors` semantics, and a color clue would
+  duplicate that row without adding a new kind of information.
 - The clue is selected offline by simulating a random player: each candidate
   gets its card pool, pools are tried largest first, and the first whose
   P(win in 6) > 98% wins (the largest pool that clears the bar). If none

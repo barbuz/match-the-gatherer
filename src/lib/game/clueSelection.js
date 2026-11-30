@@ -52,9 +52,6 @@ export const DEFAULT_THRESHOLD = 0.98;
 /** Text-word candidates kept per card (the N smallest pools, for runtime). */
 export const DEFAULT_TEXT_WORD_LIMIT = 40;
 
-/** Text-phrase candidates kept per card (the N smallest pools, for runtime). */
-export const DEFAULT_PHRASE_LIMIT = 30;
-
 /** Clue property → the `gatherHints`/`hintToClause` kind it becomes. */
 const HINT_KIND = {
   supertype: 'type',
@@ -92,6 +89,14 @@ const STOP_WORDS = new Set([
   'while', 'who', 'whom', 'whose', 'why', 'will', 'with', 'within', 'without',
   'would', 'you', 'your', 'yours',
 ]);
+
+/**
+ * Oracle-text words banned as clues even though they are not stop words.
+ * `creature` is the broadest word in the pool (it appears on more than half
+ * the universe), so it crowds out the more flavourful candidates; the
+ * type-line `Creature` word remains a separate, legitimate clue.
+ */
+const BANNED_ORACLE_WORDS = new Set(['creature']);
 
 const lower = (value) => String(value ?? '').toLocaleLowerCase();
 
@@ -233,8 +238,10 @@ export function clueHints(candidate) {
 
 /**
  * Build every candidate clue from the target's own properties. No candidate
- * ever names the card: type-line words, keywords, oracle-text words/numbers,
- * mana symbols, mana value, rarity, release year, layout and set code.
+ * ever names the card: type-line words, keywords, and single oracle-text
+ * words or multi-digit numbers. The more mechanical families (mana symbols,
+ * mana value, rarity, release year, layout, set code) and multi-word oracle
+ * phrases are deliberately excluded to keep the clue flavourful.
  */
 export function buildClueCandidates(card) {
   const out = [];
@@ -257,10 +264,6 @@ export function buildClueCandidates(card) {
 
   for (const k of Array.isArray(card?.keywords) ? card.keywords : []) add('keyword', k);
 
-  for (const face of facesOf(card)) {
-    for (const m of String(face.mana_cost ?? '').matchAll(/\{[^{}]+\}/g)) add('manaSymbol', m[0]);
-  }
-
   const text = searchableOracleText(card);
   // Multi-digit numbers only: a bare `1` matches nearly every card with a
   // `1/1`, `+1/+1` or `{1}` in its text, which is not a useful clue. The
@@ -275,40 +278,9 @@ export function buildClueCandidates(card) {
   );
   for (const m of text.matchAll(/[a-z]{4,}/g)) {
     const word = m[0];
-    if (STOP_WORDS.has(word) || nameWords.has(word)) continue;
+    if (STOP_WORDS.has(word) || BANNED_ORACLE_WORDS.has(word) || nameWords.has(word)) continue;
     add('oracle', word);
   }
-
-  // Expanded phrases (`13 damage`, `deals 13 damage`, `for each creature`).
-  // Contiguous 2–3 token spans, kept only when at least one token is a
-  // meaningful word, so `of the` is not a clue.
-  const tokens = [...text.matchAll(/[a-z0-9]+(?:['’-][a-z0-9]+)*/g)];
-  for (const size of [2, 3]) {
-    for (let i = 0; i + size <= tokens.length; i += 1) {
-      const span = tokens.slice(i, i + size);
-      const words = span.map((m) => m[0]);
-      if (words.every((w) => nameWords.has(w))) continue;
-      if (!words.some((w) => w.length >= 4 && !STOP_WORDS.has(w) && !nameWords.has(w))) continue;
-      let start = span[0].index;
-      let end = span[span.length - 1].index + span[span.length - 1][0].length;
-      // A token inside a `{...}` run is not a word boundary; include the whole
-      // run so the phrase never starts or ends mid-symbol (`{r}, {t}, …`, not
-      // `r}, {t}, …`).
-      if (text[start - 1] === '{') start = text.lastIndexOf('{', start);
-      if (text[end] === '}') end = text.indexOf('}', end) + 1;
-      const phrase = text.slice(start, end);
-      // Never span two faces, and never carry a quote into `o:"..."` (Scryfall
-      // silently drops a clause with an internal quote).
-      if (phrase.includes('\n') || phrase.includes('"')) continue;
-      add('oracle', phrase);
-    }
-  }
-
-  if (card?.rarity) add('rarity', card.rarity);
-  if (card?.cmc != null) add('manaValue', String(card.cmc));
-  if (card?.released_at) add('released', card.released_at.slice(0, 4));
-  if (card?.layout && card.layout !== 'normal') add('layout', card.layout);
-  if (card?.set) add('set', card.set);
 
   return out;
 }
@@ -498,7 +470,6 @@ export function selectClue(card, universe, {
   maxGuesses = MAX_GUESSES,
   rng = Math.random,
   textWordLimit = DEFAULT_TEXT_WORD_LIMIT,
-  phraseLimit = DEFAULT_PHRASE_LIMIT,
   minPoolSize = 1,
   universeIndex = null,
   simulate = simulateRandom,
@@ -518,8 +489,7 @@ export function selectClue(card, universe, {
     const keep = new Set(ranked.slice(0, limit).map((x) => x.c));
     candidates = candidates.filter((c) => !family.includes(c) || keep.has(c));
   };
-  limitOracleFamily((c) => !/^\d+$/.test(c.value) && !/\s/.test(c.value), textWordLimit);
-  limitOracleFamily((c) => /\s/.test(c.value), phraseLimit);
+  limitOracleFamily((c) => !/^\d+$/.test(c.value), textWordLimit);
 
   const withPools = [];
   for (const candidate of candidates) {

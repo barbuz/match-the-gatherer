@@ -66,7 +66,7 @@ const ELVES = {
 };
 
 describe('buildClueCandidates', () => {
-  it('offers type-line words, keywords, text words, numbers and expanded properties', () => {
+  it('offers type-line words, keywords, text words and numbers', () => {
     const candidates = buildClueCandidates(GOBLIN);
     const has = (property, value) => candidates.some((c) => c.property === property && c.value === value);
     expect(has('supertype', 'Legendary')).toBe(true);
@@ -74,45 +74,44 @@ describe('buildClueCandidates', () => {
     expect(has('subtype', 'Goblin')).toBe(true);
     expect(has('subtype', 'Artificer')).toBe(true);
     expect(has('keyword', 'Flying')).toBe(true);
-    expect(has('manaSymbol', '{2}')).toBe(true);
-    expect(has('manaSymbol', '{R}')).toBe(true);
     expect(has('oracle', 'damage')).toBe(true);
-    expect(has('oracle', '3 damage')).toBe(true);
-    expect(has('oracle', 'deals 3 damage')).toBe(true);
     // A bare single digit is too broad to be a clue; multi-digit numbers stay.
     expect(has('oracle', '3')).toBe(false);
     expect(buildClueCandidates({ ...GOBLIN, oracle_text: 'Deals 13 damage.' }).some(
       (c) => c.property === 'oracle' && c.value === '13'
     )).toBe(true);
-    expect(has('rarity', 'rare')).toBe(true);
-    expect(has('manaValue', '3')).toBe(true);
-    expect(has('released', '2011')).toBe(true);
-    expect(has('set', 'isd')).toBe(true);
   });
 
   it('never offers color or color identity', () => {
     const candidates = buildClueCandidates(GOBLIN);
     expect(candidates.every((c) => c.property !== 'color' && c.property !== 'colorIdentity')).toBe(true);
-    expect(candidates.some((c) => c.property === 'manaSymbol' && c.value === '{R}')).toBe(true);
+    expect(candidates.some((c) => c.property === 'manaSymbol')).toBe(false);
   });
 
-  it('never emits an oracle phrase containing a quote', () => {
-    const candidates = buildClueCandidates({
-      ...GOBLIN,
-      oracle_text: 'Say "hello there friend".',
-    });
-    expect(candidates.some((c) => c.property === 'oracle' && c.value.includes('"'))).toBe(false);
+  it('never offers the mechanical clue families', () => {
+    const candidates = buildClueCandidates(GOBLIN);
+    for (const property of ['manaSymbol', 'manaValue', 'rarity', 'released', 'layout', 'set']) {
+      expect(candidates.some((c) => c.property === property)).toBe(false);
+    }
+    const dfc = { ...GOBLIN, layout: 'transform' };
+    expect(buildClueCandidates(dfc).some((c) => c.property === 'layout')).toBe(false);
   });
 
-  it('keeps a phrase from starting or ending mid-mana-symbol', () => {
+  it('never emits a multi-word oracle phrase', () => {
     const candidates = buildClueCandidates({
       ...GOBLIN,
-      name: 'Hidden Volcano',
-      oracle_text: '{R}, {T}, Sacrifice Hidden Volcano: Destroy target land.',
+      oracle_text: 'Say "hello there friend". Deals 13 damage.',
     });
-    const oracle = candidates.filter((c) => c.property === 'oracle').map((c) => c.value);
-    expect(oracle).toContain('{r}, {t}, sacrifice');
-    expect(oracle).not.toContain('r}, {t}, sacrifice');
+    const oracle = candidates.filter((c) => c.property === 'oracle');
+    expect(oracle.every((c) => !/\s/.test(c.value))).toBe(true);
+    expect(oracle.some((c) => c.value.includes('"'))).toBe(false);
+  });
+
+  it('bans the word creature from oracle text but keeps the type-line word', () => {
+    const card = { ...GOBLIN, oracle_text: 'Each creature gets +1/+1.' };
+    const candidates = buildClueCandidates(card);
+    expect(candidates.some((c) => c.property === 'oracle' && c.value === 'creature')).toBe(false);
+    expect(candidates.some((c) => c.property === 'type' && c.value === 'Creature')).toBe(true);
   });
 
   it('drops stop words and the card name words from text candidates', () => {
@@ -130,15 +129,6 @@ describe('buildClueCandidates', () => {
     expect(words).not.toContain('guide');
     expect(words).not.toContain('with');
     expect(words).not.toContain('and');
-  });
-
-  it('adds layout only when it is not normal', () => {
-    expect(buildClueCandidates(GOBLIN).some((c) => c.property === 'layout')).toBe(false);
-    const dfc = { ...GOBLIN, layout: 'transform' };
-    expect(buildClueCandidates(dfc).find((c) => c.property === 'layout')).toEqual({
-      property: 'layout',
-      value: 'transform',
-    });
   });
 });
 

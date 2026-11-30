@@ -473,20 +473,23 @@ Pitfalls that make this silently lie:
 - **Pre-revealed daily clue** (`lib/game/reveal.js`, backend spec §3.7): every
   daily answer carries `reveal: { property, value }` — one fact about the
   target, chosen offline by simulating a random player and stored by the
-  backend, so it is the same for everyone. The clue families are a type-line
-  word (`supertype`/`type`/`subtype`), a keyword, an oracle-text word/number, a
-  mana symbol, the mana value, rarity, release year, layout or set code.
-  **Color and color identity are never clue candidates** (the Colors row keeps
-  its per-face `colors` semantics). `revealHints()` maps each family to the
-  same hint kind its feedback row emits (`t:`, `kw:`, `o:`, `mana:`, `mv=`,
-  `r:`, `date=`, `layout:`, `set:`), seeded into `gatherHints`, so the Hint
-  link and the Possible-cards bar include it from the first guess, and
-  `GameBoard` counts that clue's constrained set once on load as the bar's
-  starting value. `RevealClue.svelte` renders it above the guess input as plain
-  centered text — no tag, box or frame — as a property-specific sentence
-  ("Today we are guessing a Kithkin" / "a card with Flying" / "a card whose
-  text includes graveyard" / "a card with {1} in its mana cost"), with the
-  value in bold accent so the clue reads as the actionable part. The sentence
+  backend, so it is the same for everyone. The generator emits three
+  flavour-first families: a type-line word (`supertype`/`type`/`subtype`), a
+  keyword, and a single oracle-text word or multi-digit number. The mechanical
+  families (mana symbols, mana value, rarity, release year, layout, set code)
+  and multi-word oracle phrases are deliberately excluded, and the oracle word
+  `creature` is banned because it is the broadest word in the pool. **Color and
+  color identity are never clue candidates** (the Colors row keeps its per-face
+  `colors` semantics). `revealHints()` maps each family to the same hint kind
+  its feedback row emits (`t:`, `kw:`, `o:`; the older `mana:`, `mv=`, `r:`,
+  `date=`, `layout:`, `set:` families are still accepted for cached answers),
+  seeded into `gatherHints`, so the Hint link and the Possible-cards bar include
+  it from the first guess, and `GameBoard` counts that clue's constrained set
+  once on load as the bar's starting value. `RevealClue.svelte` renders it above
+  the guess input as plain centered text — no tag, box or frame — as a
+  property-specific sentence ("Today we are guessing a Kithkin" / "a card with
+  Flying" / "a card whose text includes graveyard"), with the value in bold
+  accent so the clue reads as the actionable part. The sentence
   is composed from `revealParts()` (lead / article / value / suffix) rather
   than one string, so the component styles only the value; `revealText()` stays
   the plain-text form for tests and non-markup consumers, and a test pins the
