@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-30T14:30:54.080Z",
+  "generated_at": "2026-11-30T17:26:52.001Z",
   "policy_version": "clue-v5",
   "bulk_version": "2026-11-30T10:06:28.069+00:00",
   "universe_size": 41884,
@@ -19,7 +19,7 @@
       "pool_size": 376,
       "policy_version": "clue-v5",
       "bulk_version": "2026-11-30T10:06:28.069+00:00",
-      "generated_at": "2026-11-30T14:26:16.978Z",
+      "generated_at": "2026-11-30T17:24:50.811Z",
       "universe_size": 41884
     },
     {
@@ -27,17 +27,17 @@
       "target": "Ensign Harry Kim, Operations",
       "oracle_id": "d9bc0f83-c522-44c9-baa6-fffdeb02a0f5",
       "clue_type": "oracle",
-      "clue_value": "enters",
+      "clue_value": "counter",
       "second_type": null,
       "second_value": null,
-      "random_win_rate": 0.999,
+      "random_win_rate": 0.9996666666666667,
       "mode_guess": 3,
-      "mean_guess": 3.5305305305305303,
+      "mean_guess": 3.361787262420807,
       "median_guess": 3,
-      "pool_size": 9484,
+      "pool_size": 6812,
       "policy_version": "clue-v5",
       "bulk_version": "2026-11-30T10:06:28.069+00:00",
-      "generated_at": "2026-11-30T14:30:54.080Z",
+      "generated_at": "2026-11-30T17:26:52.001Z",
       "universe_size": 41884
     }
   ],
@@ -154,6 +154,11 @@
         },
         {
           "property": "oracle",
+          "value": "+1/+1",
+          "poolSize": 5501
+        },
+        {
+          "property": "oracle",
           "value": "draw",
           "poolSize": 5410
         },
@@ -245,20 +250,29 @@
         },
         {
           "property": "oracle",
+          "value": "+1/+1",
+          "poolSize": 5501,
+          "pWin6": 1,
+          "mode": 3,
+          "mean": 3.1983333333333333,
+          "median": 3
+        },
+        {
+          "property": "oracle",
           "value": "draw",
           "poolSize": 5410,
-          "pWin6": 0.9993333333333333,
+          "pWin6": 1,
           "mode": 3,
-          "mean": 3.4659773182121416,
+          "mean": 3.4643333333333333,
           "median": 3
         },
         {
           "property": "oracle",
           "value": "{2}",
           "poolSize": 3634,
-          "pWin6": 0.9996666666666667,
+          "pWin6": 1,
           "mode": 3,
-          "mean": 3.4381460486828943,
+          "mean": 3.4643333333333333,
           "median": 3
         },
         {
@@ -267,7 +281,7 @@
           "poolSize": 2739,
           "pWin6": 1,
           "mode": 3,
-          "mean": 3.2696666666666667,
+          "mean": 3.304333333333333,
           "median": 3
         },
         {
@@ -276,16 +290,7 @@
           "poolSize": 2706,
           "pWin6": 1,
           "mode": 3,
-          "mean": 3.1856666666666666,
-          "median": 3
-        },
-        {
-          "property": "oracle",
-          "value": "remove",
-          "poolSize": 844,
-          "pWin6": 1,
-          "mode": 3,
-          "mean": 3.183333333333333,
+          "mean": 3.1816666666666666,
           "median": 3
         }
       ]

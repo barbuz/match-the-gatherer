@@ -51,13 +51,16 @@ the single tunable constant) to identify the target card.
   graveyard”*. Type-line words use a phonetic article (`articleFor()`: `a
   Unicorn` but `an Urza`); the other families carry no article.
 - The clue families are a **type-line word** (`supertype`/`type`/`subtype`), a
-  **keyword**, and a **single oracle-text word, multi-digit number, or run of
-  adjacent `{...}` symbols** (`{T}`, `{2}{U}{W}` — a run is one token, never
-  split into its symbols). The mechanical families (mana value, rarity, release
+  **keyword**, and a **single oracle-text word, standalone number of any length,
+  printed p/t word (`2/2`, `+1/+1`, `-1/-1`), or run of adjacent `{...}`
+  symbols** (`{T}`, `{2}{U}{W}` — a run is one token, never split into its
+  symbols). Digits inside a p/t word or a brace run belong to that token and
+  never become number clues. The mechanical families (mana value, rarity, release
   year, layout, set code) and multi-word oracle phrases are excluded to keep
   the clue flavourful; a curated set of broad oracle words is banned (colors,
-  `card`/`cards`, `creature`/`creatures`, `create`, `hand`, `library`, `owner`,
-  `turn`, `spell`, etc.; the full sorted list is `BANNED_ORACLE_WORDS`). **Color
+  `card`/`cards`, `creature`/`creatures`, `create`, `cost`/`costs`, `mana`,
+  `play`, `cast`, `hand`, `library`, `owner`, `turn`, `spell`, etc.; the full
+  sorted list is `BANNED_ORACLE_WORDS`). **Color
   and color identity are not candidates**: the
   Colors row keeps its per-face `colors` semantics, and a color clue would
   duplicate that row without adding a new kind of information.

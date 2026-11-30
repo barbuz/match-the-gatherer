@@ -75,11 +75,36 @@ describe('buildClueCandidates', () => {
     expect(has('subtype', 'Artificer')).toBe(true);
     expect(has('keyword', 'Flying')).toBe(true);
     expect(has('oracle', 'damage')).toBe(true);
-    // A bare single digit is too broad to be a clue; multi-digit numbers stay.
-    expect(has('oracle', '3')).toBe(false);
+    // Any number of digits is a number clue.
+    expect(has('oracle', '3')).toBe(true);
     expect(buildClueCandidates({ ...GOBLIN, oracle_text: 'Deals 13 damage.' }).some(
       (c) => c.property === 'oracle' && c.value === '13'
     )).toBe(true);
+  });
+
+  it('offers p/t words without also emitting their digits as numbers', () => {
+    const candidates = buildClueCandidates({
+      ...GOBLIN,
+      oracle_text: 'Target creature gets +2/+2. Put a -1/-1 counter on it. {1}{G}: Draw a card.',
+    });
+    const oracle = candidates.filter((c) => c.property === 'oracle').map((c) => c.value);
+    expect(oracle).toContain('+2/+2');
+    expect(oracle).toContain('-1/-1');
+    expect(oracle).toContain('{1}{G}');
+    expect(oracle).not.toContain('2');
+    expect(oracle).not.toContain('1');
+  });
+
+  it('offers standalone numbers but not digits inside brace symbols', () => {
+    const candidates = buildClueCandidates({
+      ...GOBLIN,
+      oracle_text: 'Deals 3 damage. {1}{G}: Draw 2 cards.',
+    });
+    const oracle = candidates.filter((c) => c.property === 'oracle').map((c) => c.value);
+    expect(oracle).toContain('3');
+    expect(oracle).toContain('2');
+    expect(oracle).toContain('{1}{G}');
+    expect(oracle).not.toContain('1');
   });
 
   it('offers a run of adjacent brace symbols as one oracle token', () => {
@@ -135,14 +160,17 @@ describe('buildClueCandidates', () => {
       oracle_text:
         'Creature creatures create beginning step black white blue green red ' +
         'card cards library owner dealt turn reveal long spell unless opponent ' +
-        'player lose gains maximum hand control',
+        'player lose gains maximum hand control cost costs mana value spend ' +
+        'order rest play cast controls becomes doesn pays',
     };
     const candidates = buildClueCandidates(card);
     const banned = [
-      'beginning', 'black', 'blue', 'card', 'cards', 'control', 'create',
-      'creature', 'creatures', 'dealt', 'gains', 'green', 'hand', 'library',
-      'long', 'lose', 'maximum', 'opponent', 'owner', 'player', 'red',
-      'reveal', 'spell', 'step', 'turn', 'unless', 'white',
+      'becomes', 'beginning', 'black', 'blue', 'card', 'cards', 'cast',
+      'control', 'controls', 'cost', 'costs', 'create', 'creature',
+      'creatures', 'dealt', 'doesn', 'gains', 'green', 'hand', 'library',
+      'long', 'lose', 'mana', 'maximum', 'opponent', 'order', 'owner', 'pays',
+      'play', 'player', 'red', 'rest', 'reveal', 'spell', 'spend', 'step',
+      'turn', 'unless', 'value', 'white',
     ];
     for (const word of banned) {
       expect(candidates.some((c) => c.property === 'oracle' && c.value === word)).toBe(false);

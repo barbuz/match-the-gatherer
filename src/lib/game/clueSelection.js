@@ -103,32 +103,45 @@ const STOP_WORDS = new Set([
  * separate, legitimate clue.
  */
 const BANNED_ORACLE_WORDS = new Set([
+  'becomes',
   'beginning',
   'black',
   'blue',
   'card',
   'cards',
+  'cast',
   'control',
+  'controls',
+  'cost',
+  'costs',
   'create',
   'creature',
   'creatures',
   'dealt',
+  'doesn',
   'gains',
   'green',
   'hand',
   'library',
   'long',
   'lose',
+  'mana',
   'maximum',
   'opponent',
+  'order',
   'owner',
+  'pays',
+  'play',
   'player',
   'red',
+  'rest',
   'reveal',
   'spell',
+  'spend',
   'step',
   'turn',
   'unless',
+  'value',
   'white',
 ]);
 
@@ -139,6 +152,14 @@ const lower = (value) => String(value ?? '').toLocaleLowerCase();
  * so a mana cost is never split into its individual symbols.
  */
 const SYMBOL_RUN = /\{[^{}]+\}(?:\{[^{}]+\})*/g;
+
+/** A printed power/toughness word (`2/2`, `+1/+1`, `-1/-1`) as one token. */
+const PT_TOKEN = /(?<![\w])[+-]?\d+\/[+-]?\d+(?![\w])/g;
+
+/** True when `[start, end)` intersects any span in `spans`. */
+function overlapsSpan(spans, start, end) {
+  return spans.some(([s, e]) => start < e && s < end);
+}
 
 function facesOf(card) {
   const faces = card?.card_faces;
@@ -285,11 +306,11 @@ export function clueHints(candidate) {
 
 /**
  * Build every candidate clue from the target's own properties. No candidate
- * ever names the card: type-line words, keywords, single oracle-text words or
- * multi-digit numbers, and runs of adjacent `{...}` symbols (`{T}`, `{2}{U}{W}`).
- * The more mechanical families (mana value, rarity, release year, layout, set
- * code) and multi-word oracle phrases are deliberately excluded to keep the
- * clue flavourful.
+ * ever names the card: type-line words, keywords, single oracle-text words,
+ * standalone numbers of any length, printed p/t words (`2/2`, `+1/+1`), and
+ * runs of adjacent `{...}` symbols (`{T}`, `{2}{U}{W}`). The more mechanical
+ * families (mana value, rarity, release year, layout, set code) and multi-word
+ * oracle phrases are deliberately excluded to keep the clue flavourful.
  */
 export function buildClueCandidates(card) {
   const out = [];
@@ -313,14 +334,29 @@ export function buildClueCandidates(card) {
   for (const k of Array.isArray(card?.keywords) ? card.keywords : []) add('keyword', k);
 
   const text = searchableOracleText(card);
-  // Multi-digit numbers only: a bare `1` matches nearly every card with a
-  // `1/1`, `+1/+1` or `{1}` in its text, which is not a useful clue. The
-  // issue's examples are `13` and `{1}` (the latter is a symbol run below).
-  for (const m of text.matchAll(/\b\d{2,}\b/g)) add('oracle', m[0]);
+  const printed = printedOracleText(card);
 
-  // Brace symbols keep their printed casing for display and `o:"..."`; matching
-  // and pools lowercase them like every other oracle token.
-  for (const m of printedOracleText(card).matchAll(SYMBOL_RUN)) add('oracle', m[0]);
+  // Brace runs and p/t words are their own tokens; a digit inside either one is
+  // part of that token and must not also become a number clue.
+  const symbolSpans = [];
+  for (const m of printed.matchAll(SYMBOL_RUN)) {
+    add('oracle', m[0]);
+    symbolSpans.push([m.index, m.index + m[0].length]);
+  }
+
+  const ptSpans = [];
+  for (const m of printed.matchAll(PT_TOKEN)) {
+    if (overlapsSpan(symbolSpans, m.index, m.index + m[0].length)) continue;
+    add('oracle', m[0]);
+    ptSpans.push([m.index, m.index + m[0].length]);
+  }
+
+  for (const m of printed.matchAll(/\b\d+\b/g)) {
+    const start = m.index;
+    const end = start + m[0].length;
+    if (overlapsSpan(symbolSpans, start, end) || overlapsSpan(ptSpans, start, end)) continue;
+    add('oracle', m[0]);
+  }
 
   const nameWords = new Set(
     String(card?.name ?? '')

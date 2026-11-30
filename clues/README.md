@@ -25,12 +25,15 @@ pool exists). Among the candidates whose
 simulated random P(win in 6) is above 90%, one is picked at random with
 probability proportional to its pool size; if none clears the bar, the highest
 win rate wins. Candidates are type-line words, keywords, single oracle-text
-words/numbers, and runs of adjacent `{...}` symbols (`{T}`, `{2}{U}{W}` — a
-run is one token, never split into its symbols). Mechanical families (mana
-value, rarity, release year, layout, set code), multi-word oracle phrases,
-color and color identity are not candidates; a curated set of broad oracle
-words (colors, `card`/`cards`, `creature`/`creatures`, `create`, `hand`,
-`library`, `owner`, `turn`, `spell`, etc.) is banned to keep the pool varied. Run this after
+words, standalone numbers of any length, printed p/t words (`2/2`, `+1/+1`,
+`-1/-1`), and runs of adjacent `{...}` symbols (`{T}`, `{2}{U}{W}` — a run is
+one token, never split into its symbols). Digits inside a p/t word or a brace
+run belong to that token and never become number clues. Mechanical families
+(mana value, rarity, release year, layout, set code), multi-word oracle
+phrases, color and color identity are not candidates; a curated set of broad
+oracle words (colors, `card`/`cards`, `creature`/`creatures`, `create`,
+`cost`/`costs`, `mana`, `play`, `cast`, `hand`, `library`, `owner`, `turn`,
+`spell`, etc.) is banned to keep the pool varied. Run this after
 Scryfall's bulk refresh (the generator caches the bulk by `updated_at`), never
 in a Worker request.
 

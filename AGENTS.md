@@ -475,14 +475,17 @@ Pitfalls that make this silently lie:
   target, chosen offline by simulating a random player and stored by the
   backend, so it is the same for everyone. The generator emits three
   flavour-first families: a type-line word (`supertype`/`type`/`subtype`), a
-  keyword, and a single oracle-text word, multi-digit number, or run of
-  adjacent `{...}` symbols (`{T}`, `{2}{U}{W}` — a run is one token, never
-  split into its symbols). The mechanical
+  keyword, and a single oracle-text word, a standalone number of any length, a
+  printed p/t word (`2/2`, `+1/+1`, `-1/-1`), or a run of adjacent `{...}`
+  symbols (`{T}`, `{2}{U}{W}` — a run is one token, never split into its
+  symbols). Digits inside a p/t word or a brace run belong to that token and
+  never become number clues. The mechanical
   families (mana value, rarity, release year, layout, set code)
   and multi-word oracle phrases are deliberately excluded, and a curated set of
   broad oracle words is banned (colors, `card`/`cards`, `creature`/`creatures`,
-  `create`, `hand`, `library`, `owner`, `turn`, `spell`, etc.; the full sorted
-  list is `BANNED_ORACLE_WORDS` in `clueSelection.js`). **Color and color
+  `create`, `cost`/`costs`, `mana`, `play`, `cast`, `hand`, `library`, `owner`,
+  `turn`, `spell`, etc.; the full sorted list is `BANNED_ORACLE_WORDS` in
+  `clueSelection.js`). **Color and color
   identity are never clue candidates** (the Colors row keeps its per-face
   `colors` semantics). `revealHints()` maps each family to the same hint kind
   its feedback row emits (`t:`, `kw:`, `o:`; the older `mana:`, `mv=`, `r:`,
