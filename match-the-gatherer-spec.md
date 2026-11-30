@@ -54,15 +54,17 @@ the single tunable constant) to identify the target card.
   **keyword**, and a **single oracle-text word or multi-digit number**. The
   mechanical families (mana symbols, mana value, rarity, release year, layout,
   set code) and multi-word oracle phrases are excluded to keep the clue
-  flavourful; the oracle word `creature` is banned because its pool is more
-  than half the universe. **Color and color identity are not candidates**: the
+  flavourful; the broad oracle words `creature`, `maximum`, `hand`, `card` and
+  `control` are banned. **Color and color identity are not candidates**: the
   Colors row keeps its per-face `colors` semantics, and a color clue would
   duplicate that row without adding a new kind of information.
 - The clue is selected offline by simulating a random player: each candidate
-  gets its card pool, pools are tried largest first, and the first whose
-  P(win in 6) > 98% wins (the largest pool that clears the bar). If none
-  clears it, the highest win rate wins. The selected clue is stored by the
-  backend for the day (§5), so the client never runs the simulation.
+  gets its card pool, pools are tried largest first, and simulation stops once
+  the next pool is below 1% of the total candidate pool mass. Among the
+  simulated candidates with P(win in 6) > 90%, one is picked at random with
+  probability proportional to its pool size; if none clears the bar, the
+  highest win rate wins. The selected clue is stored by the backend for the day
+  (§5), so the client never runs the simulation.
 - A type-line word is a **single printed word**, so a multi-word subtype
   arrives split (`Time Lord` → `Time` or `Lord`) and can read *“… a Time”*;
   Scryfall's `t:` matches either part, so the clue stays sound.

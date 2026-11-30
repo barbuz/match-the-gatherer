@@ -9,10 +9,12 @@
  * 1. Build candidate clues from the target card's own properties.
  * 2. Give each candidate its card pool (every card in the universe carrying it).
  * 3. Sort candidates by pool size, largest first, and simulate the random
- *    strategy on each pool.
- * 4. Return the first candidate whose random player wins more than `threshold`
- *    of the time (the largest pool that clears the bar). If none clears it,
- *    return the highest win rate (ties: higher histogram mode, then larger pool).
+ *    strategy on each pool, stopping once the next pool is below 1% of the
+ *    total candidate pool mass.
+ * 4. Among the simulated candidates whose random player wins more than
+ *    `threshold` of the time, pick one at random with probability proportional
+ *    to its pool size. If none clears it, return the highest win rate (ties:
+ *    higher histogram mode, then larger pool).
  *
  * Color and color identity are deliberately **not** candidate families. The
  * board's Colors row keeps its per-face `colors` semantics, and neither a
@@ -47,7 +49,10 @@ import { gatherHints } from './hints.js';
 export const MAX_GUESSES = 6;
 
 /** A candidate clears the bar at strictly more than this win rate. */
-export const DEFAULT_THRESHOLD = 0.98;
+export const DEFAULT_THRESHOLD = 0.9;
+
+/** Stop simulating once the next pool is below this share of the pool mass. */
+export const MIN_POOL_PROBABILITY = 0.01;
 
 /** Text-word candidates kept per card (the N smallest pools, for runtime). */
 export const DEFAULT_TEXT_WORD_LIMIT = 40;
@@ -92,11 +97,11 @@ const STOP_WORDS = new Set([
 
 /**
  * Oracle-text words banned as clues even though they are not stop words.
- * `creature` is the broadest word in the pool (it appears on more than half
- * the universe), so it crowds out the more flavourful candidates; the
- * type-line `Creature` word remains a separate, legitimate clue.
+ * These are the broadest or most mechanical words in the pool, so they crowd
+ * out the more flavourful candidates; the type-line `Creature` word remains a
+ * separate, legitimate clue.
  */
-const BANNED_ORACLE_WORDS = new Set(['creature']);
+const BANNED_ORACLE_WORDS = new Set(['creature', 'maximum', 'hand', 'card', 'control']);
 
 const lower = (value) => String(value ?? '').toLocaleLowerCase();
 
@@ -436,28 +441,57 @@ function isBetter(a, b) {
   return a.poolSize > b.poolSize;
 }
 
+/** Choose one row with probability proportional to its pool size. */
+function weightedPick(rows, rng) {
+  const total = rows.reduce((sum, row) => sum + row.poolSize, 0);
+  if (total <= 0) return rows[rows.length - 1] ?? null;
+  let target = rng() * total;
+  for (const row of rows) {
+    target -= row.poolSize;
+    if (target < 0) return row;
+  }
+  return rows[rows.length - 1];
+}
+
 /**
- * The ordering decision, split from the simulation so it is testable without
+ * The selection decision, split from the simulation so it is testable without
  * stochastic results. `rows` must already be in simulation order (largest pool
- * first). Returns the first row over `threshold`, else the best fallback.
+ * first). Simulates until the next pool is below `minProbability` of the total
+ * candidate pool mass, then picks randomly among the rows over `threshold`,
+ * weighted by pool size. If none clears it, the best fallback wins.
  */
-export function pickClue(rows, threshold = DEFAULT_THRESHOLD) {
+export function pickClue(rows, {
+  threshold = DEFAULT_THRESHOLD,
+  rng = Math.random,
+  totalPoolSize = null,
+  minProbability = MIN_POOL_PROBABILITY,
+} = {}) {
   let best = null;
   const audit = [];
   for (const row of rows ?? []) {
+    if (
+      totalPoolSize > 0 &&
+      audit.length > 0 &&
+      row.poolSize / totalPoolSize < minProbability
+    ) {
+      break;
+    }
     audit.push(row);
     if (best == null || isBetter(row, best)) best = row;
-    if (row.pWin6 > threshold) return { selected: row, audit };
   }
-  return { selected: best, audit };
+  const eligible = audit.filter((row) => row.pWin6 > threshold);
+  if (eligible.length === 0) return { selected: best, audit };
+  return { selected: weightedPick(eligible, rng), audit };
 }
 
 /**
  * Pick the day's clue.
  *
- * Candidates are sorted by pool size, largest first. Each is simulated in turn;
- * the first that clears `threshold` is returned (the largest pool that does).
- * If none clears it, the highest win rate wins, with the issue's tie-breaks.
+ * Candidates are sorted by pool size, largest first. Each is simulated until
+ * the next pool carries less than 1% of the total candidate pool mass. Among
+ * the simulated candidates that clear `threshold`, one is chosen at random
+ * with probability proportional to its pool size. If none clears it, the
+ * highest win rate wins, with the issue's tie-breaks.
  *
  * @param {object} card  target card
  * @param {Array<object>} universe  the game's card universe
@@ -529,7 +563,8 @@ export function selectClue(card, universe, {
     }
   }
 
-  const picked = pickClue(simulatedRows(), threshold);
+  const totalPoolSize = withPools.reduce((sum, candidate) => sum + candidate.poolSize, 0);
+  const picked = pickClue(simulatedRows(), { threshold, rng, totalPoolSize });
   return {
     ...picked,
     universeSize: index.features.length,

@@ -19,12 +19,15 @@ npx wrangler d1 migrations apply match-the-gatherer-db --remote
 npx wrangler d1 execute match-the-gatherer-db --remote --file=../match-the-gatherer/clues/clues.sql
 ```
 
-The clue is the largest card pool whose simulated random P(win in 6) is above
-98%; if none clears the bar, the highest win rate wins. Candidates are
-type-line words, keywords and single oracle-text words/numbers. Mechanical
-families (mana symbols, mana value, rarity, release year, layout, set code),
-multi-word oracle phrases, color and color identity are not candidates; the
-oracle word `creature` is banned to keep the pool varied. Run this after
+Pools are simulated largest first and the simulation stops once the next pool
+is below 1% of the total candidate pool mass. Among the candidates whose
+simulated random P(win in 6) is above 90%, one is picked at random with
+probability proportional to its pool size; if none clears the bar, the highest
+win rate wins. Candidates are type-line words, keywords and single oracle-text
+words/numbers. Mechanical families (mana symbols, mana value, rarity, release
+year, layout, set code), multi-word oracle phrases, color and color identity
+are not candidates; the broad oracle words `creature`, `maximum`, `hand`,
+`card` and `control` are banned to keep the pool varied. Run this after
 Scryfall's bulk refresh (the generator caches the bulk by `updated_at`), never
 in a Worker request.
 

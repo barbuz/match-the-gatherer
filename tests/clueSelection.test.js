@@ -107,10 +107,12 @@ describe('buildClueCandidates', () => {
     expect(oracle.some((c) => c.value.includes('"'))).toBe(false);
   });
 
-  it('bans the word creature from oracle text but keeps the type-line word', () => {
-    const card = { ...GOBLIN, oracle_text: 'Each creature gets +1/+1.' };
+  it('bans the broad oracle words but keeps the type-line word', () => {
+    const card = { ...GOBLIN, oracle_text: 'Creature maximum hand card control' };
     const candidates = buildClueCandidates(card);
-    expect(candidates.some((c) => c.property === 'oracle' && c.value === 'creature')).toBe(false);
+    for (const word of ['creature', 'maximum', 'hand', 'card', 'control']) {
+      expect(candidates.some((c) => c.property === 'oracle' && c.value === word)).toBe(false);
+    }
     expect(candidates.some((c) => c.property === 'type' && c.value === 'Creature')).toBe(true);
   });
 
@@ -276,25 +278,36 @@ describe('mulberry32', () => {
 describe('pickClue', () => {
   const row = (value, pWin6, poolSize, mode = 1) => ({ value, pWin6, poolSize, mode });
 
-  it('returns the first candidate over the threshold (largest pool first)', () => {
-    const { selected, audit } = pickClue([
-      row('big', 0.5, 100),
-      row('middle', 0.99, 50),
-      row('small', 0.99, 10),
-    ]);
+  it('picks among the candidates over the threshold, weighted by pool size', () => {
+    const rows = [row('big', 0.5, 100), row('middle', 0.99, 50), row('small', 0.99, 10)];
+    const { selected, audit } = pickClue(rows, { threshold: 0.98, rng: () => 0 });
     expect(selected.value).toBe('middle');
-    expect(audit.map((r) => r.value)).toEqual(['big', 'middle']);
+    expect(audit.map((r) => r.value)).toEqual(['big', 'middle', 'small']);
+    // A draw near the top of the eligible mass lands in the small pool.
+    expect(pickClue(rows, { threshold: 0.98, rng: () => 0.99 }).selected.value).toBe('small');
   });
 
   it('treats the threshold as strict', () => {
-    const { selected } = pickClue([row('exact', 0.98, 100), row('over', 0.981, 10)]);
+    const { selected } = pickClue([row('exact', 0.98, 100), row('over', 0.981, 10)], {
+      threshold: 0.98,
+      rng: () => 0,
+    });
     expect(selected.value).toBe('over');
   });
 
   it('falls back to the highest win rate, then mode, then pool size', () => {
-    expect(pickClue([row('a', 0.5, 10), row('b', 0.7, 5)]).selected.value).toBe('b');
-    expect(pickClue([row('a', 0.7, 10, 2), row('b', 0.7, 5, 3)]).selected.value).toBe('b');
-    expect(pickClue([row('a', 0.7, 10, 2), row('b', 0.7, 5, 2)]).selected.value).toBe('a');
+    expect(pickClue([row('a', 0.5, 10), row('b', 0.7, 5)], { threshold: 0.98 }).selected.value).toBe('b');
+    expect(pickClue([row('a', 0.7, 10, 2), row('b', 0.7, 5, 3)], { threshold: 0.98 }).selected.value).toBe('b');
+    expect(pickClue([row('a', 0.7, 10, 2), row('b', 0.7, 5, 2)], { threshold: 0.98 }).selected.value).toBe('a');
+  });
+
+  it('stops simulating once the next pool is below 1% of the pool mass', () => {
+    const { audit } = pickClue([row('big', 0.99, 1000), row('tiny', 0.99, 5)], {
+      threshold: 0.9,
+      rng: () => 0,
+      totalPoolSize: 1005,
+    });
+    expect(audit.map((r) => r.value)).toEqual(['big']);
   });
 
   it('returns null for an empty candidate list', () => {
@@ -318,18 +331,20 @@ describe('selectClue', () => {
     expect([...sizes].sort((a, b) => b - a)).toEqual(sizes);
   });
 
-  it('stops at the first candidate over the threshold', () => {
+  it('simulates candidates over the threshold and picks one', () => {
     let calls = 0;
     const result = selectClue(GOBLIN, universe, {
-      threshold: 0.98,
+      threshold: 0.9,
+      rng: () => 0,
       simulate: () => {
         calls += 1;
         return { pWin6: 0.99, mode: 1, mean: 1, median: 1 };
       },
     });
-    expect(calls).toBe(1);
-    expect(result.audit).toHaveLength(1);
-    expect(result.candidates.length).toBeGreaterThan(result.audit.length);
+    expect(calls).toBeGreaterThanOrEqual(1);
+    expect(result.selected.pWin6).toBeGreaterThan(0.9);
+    expect(result.audit.length).toBeGreaterThanOrEqual(1);
+    expect(result.candidates.length).toBeGreaterThanOrEqual(result.audit.length);
   });
 
   it('keeps only the N smallest oracle-text-word pools', () => {
