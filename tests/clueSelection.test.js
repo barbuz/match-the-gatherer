@@ -82,6 +82,28 @@ describe('buildClueCandidates', () => {
     )).toBe(true);
   });
 
+  it('offers a run of adjacent brace symbols as one oracle token', () => {
+    const candidates = buildClueCandidates({
+      ...GOBLIN,
+      oracle_text: '{2}{U}{W}: Draw a card. {T}: Add {G}.',
+    });
+    const oracle = candidates.filter((c) => c.property === 'oracle').map((c) => c.value);
+    expect(oracle).toContain('{2}{U}{W}');
+    expect(oracle).toContain('{T}');
+    expect(oracle).toContain('{G}');
+    expect(oracle).not.toContain('{2}');
+    expect(oracle).not.toContain('{U}');
+    expect(oracle).not.toContain('{W}');
+  });
+
+  it('ignores brace symbols inside reminder text', () => {
+    const candidates = buildClueCandidates({
+      ...GOBLIN,
+      oracle_text: 'Flying (This creature has {T}.)',
+    });
+    expect(candidates.some((c) => c.property === 'oracle' && c.value === '{T}')).toBe(false);
+  });
+
   it('never offers color or color identity', () => {
     const candidates = buildClueCandidates(GOBLIN);
     expect(candidates.every((c) => c.property !== 'color' && c.property !== 'colorIdentity')).toBe(true);
@@ -171,6 +193,9 @@ describe('cardFeatures / matchesHint', () => {
     expect(matchesHint(features, { kind: 'manaSymbol', value: '{R}' })).toBe(true);
     expect(matchesHint(features, { kind: 'manaValue', value: '3' })).toBe(true);
     expect(matchesHint(features, { kind: 'rarity', value: 'rare' })).toBe(true);
+    expect(matchesHint(cardFeatures(SOL_RING), { kind: 'oracle', value: '{T}' })).toBe(true);
+    expect(matchesHint(cardFeatures(SOL_RING), { kind: 'oracle', value: '{C}{C}' })).toBe(true);
+    expect(matchesHint(cardFeatures(SOL_RING), { kind: 'oracle', value: '{T}{T}' })).toBe(false);
   });
 
   it('matches stats, layout, set and release-date bounds', () => {
@@ -214,6 +239,13 @@ describe('indexUniverse / poolFor', () => {
       'Goblin Guide',
     ]);
     expect(poolFor({ property: 'oracle', value: 'add' }, index)).toHaveLength(2);
+    expect(poolFor({ property: 'oracle', value: '{T}' }, index).map((f) => f.card.name)).toEqual([
+      'Sol Ring',
+      'Llanowar Elves',
+    ]);
+    expect(poolFor({ property: 'oracle', value: '{C}{C}' }, index).map((f) => f.card.name)).toEqual([
+      'Sol Ring',
+    ]);
     expect(poolFor({ property: 'manaSymbol', value: '{G}' }, index).map((f) => f.card.name)).toEqual([
       'Llanowar Elves',
     ]);

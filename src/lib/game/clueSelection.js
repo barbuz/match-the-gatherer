@@ -41,6 +41,7 @@ import {
   scalarTokens,
   searchableOracleText,
   statValue,
+  stripReminderText,
   typeTokens,
 } from './comparison.js';
 import { gatherHints } from './hints.js';
@@ -133,9 +134,22 @@ const BANNED_ORACLE_WORDS = new Set([
 
 const lower = (value) => String(value ?? '').toLocaleLowerCase();
 
+/**
+ * A run of adjacent `{...}` symbols (`{T}`, `{R}`, `{2}{U}{W}`) as one token,
+ * so a mana cost is never split into its individual symbols.
+ */
+const SYMBOL_RUN = /\{[^{}]+\}(?:\{[^{}]+\})*/g;
+
 function facesOf(card) {
   const faces = card?.card_faces;
   return Array.isArray(faces) && faces.length > 0 ? faces : [card ?? {}];
+}
+
+/** Reminder-stripped oracle text with its printed casing, so symbols stay `{T}`. */
+function printedOracleText(card) {
+  return facesOf(card)
+    .map((f) => stripReminderText(f.oracle_text ?? ''))
+    .join('\n');
 }
 
 /** True when `a` and `b` are the same card (oracle id, else name). */
@@ -271,10 +285,11 @@ export function clueHints(candidate) {
 
 /**
  * Build every candidate clue from the target's own properties. No candidate
- * ever names the card: type-line words, keywords, and single oracle-text
- * words or multi-digit numbers. The more mechanical families (mana symbols,
- * mana value, rarity, release year, layout, set code) and multi-word oracle
- * phrases are deliberately excluded to keep the clue flavourful.
+ * ever names the card: type-line words, keywords, single oracle-text words or
+ * multi-digit numbers, and runs of adjacent `{...}` symbols (`{T}`, `{2}{U}{W}`).
+ * The more mechanical families (mana value, rarity, release year, layout, set
+ * code) and multi-word oracle phrases are deliberately excluded to keep the
+ * clue flavourful.
  */
 export function buildClueCandidates(card) {
   const out = [];
@@ -300,8 +315,12 @@ export function buildClueCandidates(card) {
   const text = searchableOracleText(card);
   // Multi-digit numbers only: a bare `1` matches nearly every card with a
   // `1/1`, `+1/+1` or `{1}` in its text, which is not a useful clue. The
-  // issue's examples are `13` and `{1}` (the latter is a mana symbol).
+  // issue's examples are `13` and `{1}` (the latter is a symbol run below).
   for (const m of text.matchAll(/\b\d{2,}\b/g)) add('oracle', m[0]);
+
+  // Brace symbols keep their printed casing for display and `o:"..."`; matching
+  // and pools lowercase them like every other oracle token.
+  for (const m of printedOracleText(card).matchAll(SYMBOL_RUN)) add('oracle', m[0]);
 
   const nameWords = new Set(
     String(card?.name ?? '')

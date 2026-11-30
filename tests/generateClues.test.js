@@ -125,7 +125,7 @@ describe('clueRow', () => {
       oracle_id: 'oracle-1',
       second_type: null,
       second_value: null,
-      policy_version: 'clue-v4',
+      policy_version: 'clue-v5',
     });
     expect(typeof row.clue_type).toBe('string');
     expect(typeof row.clue_value).toBe('string');
@@ -158,7 +158,7 @@ describe('toSql', () => {
         mean_guess: 2.5,
         median_guess: 2,
         pool_size: 10,
-        policy_version: 'clue-v4',
+        policy_version: 'clue-v5',
         bulk_version: '2026-11-29',
         generated_at: '2026-11-29T00:00:00.000Z',
       },
