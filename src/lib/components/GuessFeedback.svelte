@@ -109,11 +109,11 @@
           {/each}
         </span>
         {#if r.noteBold && !exactReleaseKnown}
-          <span class="note"
+          <span class="note" class:warn={releasedBound}
             >{r.noteLead}<strong>{r.noteBold}</strong>{#if releasedBound}{` than ${releasedBound.value}`}{/if}</span
           >
         {:else if r.note && !exactReleaseKnown}
-          <span class="note">{r.note}</span>
+          <span class="note" class:warn={releasedBound}>{r.note}</span>
         {/if}
       </div>
     {/each}
@@ -354,7 +354,11 @@
   }
   .note {
     font-size: 0.7rem;
-    color: var(--warn-fg);
+    color: var(--muted);
     font-style: italic;
+  }
+  /* The bound sentence reads as a warning only when the guess broke a clue. */
+  .note.warn {
+    color: var(--warn-fg);
   }
 </style>
