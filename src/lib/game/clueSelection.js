@@ -103,6 +103,7 @@ const STOP_WORDS = new Set([
  * separate, legitimate clue.
  */
 const BANNED_ORACLE_WORDS = new Set([
+  'activate',
   'becomes',
   'beginning',
   'black',
@@ -120,6 +121,7 @@ const BANNED_ORACLE_WORDS = new Set([
   'dealt',
   'didn',
   'doesn',
+  'except',
   'gains',
   'green',
   'hand',
@@ -129,6 +131,7 @@ const BANNED_ORACLE_WORDS = new Set([
   'lose',
   'mana',
   'maximum',
+  'number',
   'opponent',
   'order',
   'otherwise',
@@ -143,6 +146,7 @@ const BANNED_ORACLE_WORDS = new Set([
   'spell',
   'spend',
   'step',
+  'though',
   'turn',
   'turns',
   'unless',
