@@ -4,7 +4,7 @@ Wordle-style MTG daily guessing game (Svelte PWA). Spec: `match-the-gatherer-spe
 
 ## Commands
 
-- `npm test` — vitest (comparison / scoring / countColors / gameState / hints / symbology / dailySeed / dailyApi)
+- `npm test` — vitest (comparison / scoring / countColors / gameState / hints / symbology / dailySeed / dailyApi / reveal)
 - `npm run build` — production build to `dist/` (set `BASE_PATH=/repo-name/` on GitHub Pages)
 - `npm run preview` — serve the production build
 
@@ -188,7 +188,11 @@ Pitfalls that make this silently lie:
   fetched once at module import (fire-and-forget), cached in localStorage
   (`mtg:card-symbols`) and mirrored in a `$symbols` store. Consumers render images
   only when the map is loaded and fall back to the ascii `{..}` placeholder otherwise
-  (`manaParts()`).
+  (`manaParts()`). Oracle-text chips and the pre-revealed clue use `ManaText.svelte`
+  + `manaTextParts()` instead: mixed text is split into plain runs and symbol
+  images, so `{T}: Add {G}.` keeps its words and renders both symbols, while
+  `{3}{G}` renders two adjacent images and stays one compared clue token. Unknown
+  symbols stay literal; no map means the original text is shown.
 
 - Daily pick: FNV-1a(UTC 'YYYY-MM-DD') % names.length → deterministic, but the
   **server** is the source of truth for the served card (see above).
@@ -471,36 +475,59 @@ Pitfalls that make this silently lie:
     would read ⚠️ on the board and ✅ in the share text.
 
 - **Pre-revealed daily clue** (`lib/game/reveal.js`, backend spec §3.7): every
-  daily answer carries `reveal: { property, value }` — one word of the target's
-  type line (`supertype`/`type`/`subtype`), chosen server-side per UTC day from
-  the card's own type-line words, so it is the same for everyone. `revealHints()`
-  turns it into a positive `type` hint (`t:kithkin`) seeded into `gatherHints`,
-  so the Hint link and the Possible-cards bar include it from the first guess,
-  and `GameBoard` counts that clue's constrained set once on load as the bar's
-  starting value. `RevealClue.svelte` renders it above the guess input as plain
-  centered text — no tag, box or frame, so it reads as a line of copy rather
-  than a widget — as the sentence "Today we are guessing a Kithkin" / "an
-  Artifact", with the revealed word in bold accent so the clue reads as the
-  actionable part. The sentence is composed from `revealParts()` (lead /
-  article / value) rather than one string, so the component styles only the
-  word; `revealText()` stays the plain-text form for tests and non-markup
-  consumers, and a test pins the two to recompose identically. The article
-  comes from `articleFor()` — a phonetic test, not a
-  vowel test: ~24% of type-line token occurrences need "an", and the `u` split
-  is real (`a Unicorn` but `an Urza`). Every H-initial token is pronounced, so
-  `h` always takes "a"; a silent-h word would need adding. The clue is one
-  printed word, so a multi-word subtype arrives split (`Time Lord` → `Time`)
+  daily answer carries `reveal: { property, value }` — one fact about the
+  target, chosen offline by simulating a random player and stored by the
+  backend, so it is the same for everyone. The generator emits three
+  flavour-first families: a type-line word (`supertype`/`type`/`subtype`), a
+  keyword, and a single oracle-text word, a standalone number of any length, a
+  printed p/t word (`2/2`, `+1/+1`, `-1/-1`), or a run of adjacent `{...}`
+  symbols (`{T}`, `{2}{U}{W}` — a run is one token, never split into its
+  symbols). Digits inside a p/t word or a brace run belong to that token and
+  never become number clues. The mechanical
+  families (mana value, rarity, release year, layout, set code)
+  and multi-word oracle phrases are deliberately excluded, and a curated set of
+  broad oracle words is banned (colors, `card`/`cards`, `creature`/`creatures`,
+  `create`, `cost`/`costs`, `mana`, `play`, `cast`, `hand`, `library`, `owner`,
+  `turn`, `spell`, etc.; the full policy lives in the backend's clue
+  generator). **Color and color
+  identity are never clue candidates** (the Colors row keeps its per-face
+  `colors` semantics). `revealHints()` maps each family to the same hint kind
+  its feedback row emits (`t:`, `kw:`, `o:`; the older `mana:`, `mv=`, `r:`,
+  `date=`, `layout:`, `set:` families are still accepted for cached answers),
+  seeded into `gatherHints`, so the Hint link and the Possible-cards bar include
+  it from the first guess, and `GameBoard` counts that clue's constrained set
+  once on load as the bar's starting value. `RevealClue.svelte` renders it above
+  the guess input as plain centered text — no tag, box or frame — as a
+  property-specific sentence ("Today we are guessing a Kithkin" / "a card with
+  Flying" / "a card whose text includes graveyard"), with the value in bold
+  accent so the clue reads as the actionable part. The sentence
+  is composed from `revealParts()` (lead / article / value / suffix) rather
+  than one string, so the component styles only the value; `revealText()` stays
+  the plain-text form for tests and non-markup consumers, and a test pins the
+  two to recompose identically. For type-line words the article comes from
+  `articleFor()` — a phonetic test, not a vowel test: ~24% of type-line token
+  occurrences need "an", and the `u` split is real (`a Unicorn` but `an Urza`).
+  Every H-initial token is pronounced, so `h` always takes "a"; a silent-h word
+  would need adding. A multi-word subtype arrives split (`Time Lord` → `Time`)
   and the sentence can read "a Time" — accepted; don't "fix" it by
   reintroducing a label-plus-word layout. Known residue, 57 of 35,385 cards
   (0.16%): a plural token (`Creature — Elves`), a function word (`Lady of
   Proper Etiquette`), and the Un-set `Stickers` type. Filtering those belongs in
-  the backend's candidate pool, not in the copy. `dailyApi.js` parses
-  it defensively (missing/malformed → `null`, never a load failure) and caches it
-  under `mtg:daily-card:v2` — versioned so a pre-feature cached answer without a
-  clue is not reused for the rest of the day.
+  the candidate generator, not in the copy. `dailyApi.js` parses it defensively
+  (missing/malformed → `null`, never a load failure) and caches it under
+  `mtg:daily-card:v2` — versioned so a pre-feature cached answer without a clue
+  is not reused for the rest of the day.
 
-- **Guesses per game: 6** (`MAX_GUESSES` in `lib/game/gameState.js`, the one
-  place to tune it). The endgame share bar's width is **not** tied to it: a row
+- **Clue selection lives in the backend.** The daily clue is generated offline
+  by the backend's `scripts/generate-clues.ts` (`Generate daily clues` workflow,
+  12:00 UTC) and stored in `daily_clues`. The client never picks the clue: it
+  receives `reveal` from `GET /api/daily/<date>`, renders it, and seeds it into
+  `gatherHints`. Candidate policy, banlist and the random-player simulation are
+  documented in the backend spec §3.7.
+
+- **Guesses per game: 6** (`MAX_GUESSES` in `lib/game/gameState.js`; the
+  backend clue generator mirrors it). The endgame share
+  bar's width is **not** tied to it: a row
   has one square per match level (`scoring.js SHARE_BLOCKS = MATCH_LEVELS = 6`),
   so the bar encodes closeness rather than the guess budget. The backend
   buckets wins 1..10 (`won_N_*` columns in D1); 7–10 simply stay zero under a

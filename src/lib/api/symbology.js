@@ -108,6 +108,39 @@ export function manaParts(value) {
     .filter((p) => p.uri);
 }
 
+/**
+ * Split mixed text into plain runs and `{…}` symbol images, e.g.
+ * `{T}: Add {G}.` -> image, `": Add "`, image, `"."`.
+ *
+ * Unlike {@link manaParts}, the value does not have to be a pure mana cost:
+ * oracle clauses keep their surrounding words. Returns null when the map is
+ * not loaded or the value contains no known symbol, so callers can fall back
+ * to the literal text.
+ */
+export function manaTextParts(value = '') {
+  const current = getSymbolMap();
+  if (!current) return null;
+  const text = String(value ?? '');
+  const parts = [];
+  let last = 0;
+  let images = 0;
+  for (const match of text.matchAll(/\{[^{}]+\}/g)) {
+    if (match.index > last) parts.push({ text: text.slice(last, match.index) });
+    const token = match[0];
+    const uri = current.get(token);
+    if (uri) {
+      parts.push({ token, uri });
+      images += 1;
+    } else {
+      parts.push({ text: token });
+    }
+    last = match.index + token.length;
+  }
+  if (!images) return null;
+  if (last < text.length) parts.push({ text: text.slice(last) });
+  return parts;
+}
+
 // Kick off the one-time download on page load. Fire-and-forget: the map is
 // published to `$symbols` whenever it lands, updating any visible feedback.
 fetchSymbols();

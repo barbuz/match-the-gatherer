@@ -44,22 +44,38 @@ the single tunable constant) to identify the target card.
 - **Otags**: all otags are used for the comparison (no cap for now).
 
 ### Pre-revealed clue
-- Every daily game starts with **one word of the target's type line already
-  known**, chosen by the backend and identical for every player (§5), and
-  rendered as a sentence: *“Today we are guessing a Kithkin”* / *“an Artifact”*,
-  with the article chosen phonetically (`articleFor()`: `a Unicorn` but `an
-  Urza`). The clue is a **single printed word**, so a multi-word subtype
+- Every daily game starts with **one fact about the target already known**,
+  chosen by the backend and identical for every player (§5), and rendered as a
+  property-specific sentence: *“Today we are guessing a Kithkin”* / *“an
+  Artifact”* / *“a card with Flying”* / *“a card whose text includes
+  graveyard”*. Type-line words use a phonetic article (`articleFor()`: `a
+  Unicorn` but `an Urza`); the other families carry no article.
+- The clue families are a **type-line word** (`supertype`/`type`/`subtype`), a
+  **keyword**, and a **single oracle-text word, standalone number of any length,
+  printed p/t word (`2/2`, `+1/+1`, `-1/-1`), or run of adjacent `{...}`
+  symbols** (`{T}`, `{2}{U}{W}` — a run is one token, never split into its
+  symbols). Digits inside a p/t word or a brace run belong to that token and
+  never become number clues. The mechanical families (mana value, rarity, release
+  year, layout, set code) and multi-word oracle phrases are excluded to keep
+  the clue flavourful; a curated set of broad oracle words is banned (colors,
+  `card`/`cards`, `creature`/`creatures`, `create`, `cost`/`costs`, `mana`,
+  `play`, `cast`, `hand`, `library`, `owner`, `turn`, `spell`, etc.; the full
+  policy lives in the backend clue generator, backend spec §3.7). **Color
+  and color identity are not candidates**: the
+  Colors row keeps its per-face `colors` semantics, and a color clue would
+  duplicate that row without adding a new kind of information.
+- The clue is selected by the backend's offline generator and stored for the
+  day (§5); the client never runs the simulation. Candidate policy and the
+  random-player simulation live in backend spec §3.7.
+- A type-line word is a **single printed word**, so a multi-word subtype
   arrives split (`Time Lord` → `Time` or `Lord`) and can read *“… a Time”*;
-  Scryfall's `t:` matches either part, so the clue stays sound. The candidate
-  pool is the card's own type
-  line — supertypes, types and subtypes, one word each — so a
-  `Creature — Goblin Artificer` reveals `Creature`, `Goblin` or `Artificer`
-  with equal probability.
+  Scryfall's `t:` matches either part, so the clue stays sound.
 - The clue is shown above the guess input for the whole game, tagged *Daily
   clue*. It is a **real clue, not decoration**: it seeds the hint list, so the
-  Hint link and the "Possible cards" bar include it (`t:kithkin`) from the very
-  first guess, and a guess that lacks the word counts as a mistake under the
-  rule below — including the **first** guess, which is otherwise never judged.
+  Hint link and the "Possible cards" bar include it (`t:kithkin`, `kw:flying`,
+  `o:graveyard`, `mana:{1}`, …) from the very first guess, and a guess that
+  lacks the clue counts as a mistake under the rule below — including the
+  **first** guess, which is otherwise never judged.
 
 ### Feedback rules
 - **Anti-leak rendering**: unlike the fixed property list (mana, color, type, etc.), the guessed card drives which rows appear: a property absent on the guessed card renders no row (e.g. a non-creature guess shows no P/T row; a keyword-less guess shows no Keywords row), so an absent property never leaks thatthe target has it.

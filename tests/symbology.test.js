@@ -62,4 +62,36 @@ describe('symbology', () => {
     expect(mod.tokenizeManaCost('{R}{R}')).toEqual(['{R}', '{R}']);
     expect(mod.isManaCost('{R}{R}')).toBe(true);
   });
+
+  it('splits mixed text into symbol images and plain runs', async () => {
+    global.fetch = () =>
+      Promise.resolve({
+        ok: true,
+        json: async () => ({
+          data: [
+            { symbol: '{3}', svg_uri: 'https://img/3.svg' },
+            { symbol: '{G}', svg_uri: 'https://img/g.svg' },
+            { symbol: '{T}', svg_uri: 'https://img/t.svg' },
+          ],
+        }),
+      });
+    await mod.fetchSymbols();
+
+    expect(mod.manaTextParts('{3}{G}')).toEqual([
+      { token: '{3}', uri: 'https://img/3.svg' },
+      { token: '{G}', uri: 'https://img/g.svg' },
+    ]);
+    expect(mod.manaTextParts('{T}: Add {G}.')).toEqual([
+      { token: '{T}', uri: 'https://img/t.svg' },
+      { text: ': Add ' },
+      { token: '{G}', uri: 'https://img/g.svg' },
+      { text: '.' },
+    ]);
+    // An unknown symbol stays literal; the known one still becomes an image.
+    expect(mod.manaTextParts('{2}{G}')).toEqual([
+      { text: '{2}' },
+      { token: '{G}', uri: 'https://img/g.svg' },
+    ]);
+    expect(mod.manaTextParts('Draw a card.')).toBeNull();
+  });
 });
