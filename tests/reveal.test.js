@@ -17,7 +17,7 @@ describe('revealHints', () => {
       { kind: 'keyword', value: 'flying', negated: false },
     ]);
     expect(revealHints({ property: 'oracle', value: 'graveyard' })).toEqual([
-      { kind: 'oracle', value: 'graveyard', negated: false },
+      { kind: 'oracle', value: 'graveyard', negated: false, clue: true },
     ]);
     expect(revealHints({ property: 'manaSymbol', value: '{1}' })).toEqual([
       { kind: 'manaSymbol', value: '{1}', negated: false },

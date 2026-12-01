@@ -117,6 +117,12 @@ describe('findGuessConflicts — missing (guess lacks a known target value)', ()
     // ...but guessing a clause the target was shown NOT to have still counts.
     expect(kindOf({ kind: 'oracle', value: 'Flying', negated: true }, card({ oracle_text: 'Flying' }))).toBe('excluded');
   });
+
+  it('flags a guess missing the pre-revealed oracle word', () => {
+    const clue = { kind: 'oracle', value: 'target', clue: true };
+    expect(kindOf(clue, card({ oracle_text: 'Flying' }))).toBe('missing');
+    expect(kindOf(clue, card({ oracle_text: 'Destroy target creature.' }))).toBe(null);
+  });
 });
 
 describe('findGuessConflicts — shape and edge cases', () => {
@@ -246,6 +252,27 @@ describe('analyzeGuesses with the pre-revealed clue (baseHints)', () => {
     expect(countMistakes([elf, goblin], null, reveal)).toBe(2);
   });
 
+  it('flags a first guess that lacks the revealed oracle word', () => {
+    const oracleReveal = [{ kind: 'oracle', value: 'target', clue: true }];
+    const withWord = entry(card({
+      name: 'Bolt',
+      oracle_id: 'b',
+      type_line: 'Instant',
+      oracle_text: 'Destroy target creature.',
+    }));
+    const withoutWord = entry(card({
+      name: 'Fly',
+      oracle_id: 'f',
+      type_line: 'Creature — Insect',
+      oracle_text: 'Flying',
+    }));
+    expect(analyzeGuesses([withWord], null, oracleReveal)[0]).toEqual([]);
+    expect(analyzeGuesses([withoutWord], null, oracleReveal)[0]).toEqual(
+      expect.arrayContaining([expect.objectContaining({ kind: 'missing', row: 'oracle' })]),
+    );
+    expect(countMistakes([withoutWord], null, oracleReveal)).toBe(1);
+  });
+
   it('treats missing base hints as no prior clues', () => {
     expect(countMistakes([elf])).toBe(0);
     expect(analyzeGuesses([elf])[0]).toEqual([]);
@@ -352,6 +379,16 @@ describe('conflictTokens — locate the exact token that broke a clue', () => {
     const tokens = conflictTokens(compareCards(guess, target), conflicts);
     expect(tokens.type.segments.size).toBe(0);
     expect(tokens.type.missing).toEqual([{ kind: 'type', text: 'Artifact' }]);
+  });
+
+  it('reports a missing oracle clue word on the oracle row', () => {
+    const guess = card({ oracle_text: 'Flying' });
+    const conflicts = findGuessConflicts(guess, [
+      { kind: 'oracle', value: 'target', clue: true },
+    ]);
+    expect(conflicts[0]).toMatchObject({ kind: 'missing', row: 'oracle' });
+    const tokens = conflictTokens(compareCards(guess, target), conflicts);
+    expect(tokens.oracle.missing).toEqual([{ kind: 'oracle', text: 'target' }]);
   });
 
   it('keeps the printed keyword casing for a missing keyword chip', () => {

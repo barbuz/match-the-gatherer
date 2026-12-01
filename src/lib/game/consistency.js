@@ -38,8 +38,10 @@ import { gatherHints } from './hints.js';
  * is deliberately excluded: a positive oracle hint is a whole rules clause, so
  * treating the target's prose as a checklist would flag almost every guess that
  * isn't the answer (and punish a differently-worded but equivalent clause).
- * Oracle still contributes *excluded* conflicts — guessing a clause the target
- * has been shown not to contain is a genuine contradiction.
+ * The one exception is the pre-revealed oracle word (`hint.clue`): it is a
+ * single token the target contains, so a guess without it does contradict the
+ * clue. Oracle still contributes *excluded* conflicts — guessing a clause the
+ * target has been shown not to contain is a genuine contradiction.
  */
 const MISSING_KINDS = new Set([
   'type',
@@ -143,9 +145,10 @@ function cardHasRarity(card, value) {
  */
 function conflictKindFor(card, hint) {
   const { kind, value, negated = false, dir } = hint;
+  const requiresValue = MISSING_KINDS.has(kind) || (kind === 'oracle' && hint.clue === true);
   const check = (has) => {
     if (negated) return has ? 'excluded' : null;
-    return has || !MISSING_KINDS.has(kind) ? null : 'missing';
+    return has || !requiresValue ? null : 'missing';
   };
   switch (kind) {
     case 'type':

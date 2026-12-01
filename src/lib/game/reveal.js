@@ -12,7 +12,9 @@
  *   the first guess (`t:kithkin`).
  * - `consistency.js` receives it as `baseHints`, so a guess that lacks the word
  *   contradicts a known clue and is flagged as a mistake even when it is the
- *   very first guess.
+ *   very first guess. The oracle word is marked `clue: true` so it is treated
+ *   as a required token; whole-clause oracle hints from guesses stay
+ *   non-blocking (see `consistency.js`).
  *
  * Pure and DOM-free so it runs under node in the unit tests.
  */
@@ -43,7 +45,7 @@ const LOWER_VALUE_KINDS = new Set(['keyword', 'rarity', 'layout', 'set']);
 /**
  * The reveal as seed hints for `gatherHints` / `analyzeGuesses`.
  * @param {{ property: string, value: string } | null | undefined} reveal
- * @returns {Array<{ kind: string, value: string, negated: boolean }>}
+ * @returns {Array<{ kind: string, value: string, negated: boolean, clue?: boolean }>}
  */
 export function revealHints(reveal) {
   const value = reveal?.value == null ? '' : String(reveal.value).trim();
@@ -51,7 +53,12 @@ export function revealHints(reveal) {
   const kind = HINT_KIND[reveal?.property];
   if (!kind) return [];
   const hintValue = LOWER_VALUE_KINDS.has(kind) ? value.toLocaleLowerCase() : value;
-  return [{ kind, value: hintValue, negated: false }];
+  const hint = { kind, value: hintValue, negated: false };
+  // The oracle clue is one word the target's text contains, not a whole rules
+  // clause. Flag it so consistency can treat it as a required token; a
+  // positive oracle hint derived from a guess stays a non-blocking clause.
+  if (kind === 'oracle') hint.clue = true;
+  return [hint];
 }
 
 /**
