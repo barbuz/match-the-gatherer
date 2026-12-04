@@ -57,6 +57,8 @@ const utcDateKey = (d = new Date()) => d.toISOString().slice(0, 10);
 let activeId = process.env.MOCK_CARD ?? 'kithkin';
 /** The date the mock pretends is today; any other requested date 302s to it. */
 let activeDate = argOf('--date', process.env.MOCK_DATE ?? utcDateKey());
+/** `full` (default), `small` (5 players) or `none` (only your result) for QA. */
+const SEED = argOf('--seed', process.env.MOCK_SEED ?? 'full');
 
 function seedFromDateKey(key) {
   let h = 0x811c9dc5;
@@ -158,14 +160,40 @@ const seenDevices = new Set();
 
 function emptyStats(date) {
   const byGuesses = {};
-  for (let n = 1; n <= STATS_BUCKETS; n++) byGuesses[String(n)] = { plain: 0, hint: 0 };
-  return { date, won: 0, lost: 0, abandoned: 0, byGuesses };
+  for (let n = 1; n <= STATS_BUCKETS; n++) {
+    byGuesses[String(n)] = { plain: 0, hint: 0, plainMistakes: 0, hintMistakes: 0 };
+  }
+  return {
+    date,
+    won: 0,
+    lost: 0,
+    abandoned: 0,
+    byGuesses,
+    byMistakes: { '0': 0, '1': 0, '2': 0, '3+': 0, unknown: 0 },
+    byHints: { '0': 0, '1': 0, '2+': 0 },
+  };
 }
+
+const mistakeBucket = (n) => (n <= 0 ? '0' : n === 1 ? '1' : n === 2 ? '2' : '3+');
+const hintBucket = (n) => (n <= 0 ? '0' : n === 1 ? '1' : '2+');
 
 function statsFor(date) {
   if (!statsByDay.has(date)) {
-    // Seed with a plausible crowd so the summary isn't an empty skeleton.
     const s = emptyStats(date);
+    if (SEED === 'none') {
+      statsByDay.set(date, s);
+      return s;
+    }
+    if (SEED === 'small') {
+      s.won = 4;
+      s.lost = 1;
+      s.byGuesses['3'] = { plain: 4, hint: 0, plainMistakes: 1, hintMistakes: 0 };
+      s.byMistakes = { '0': 3, '1': 2, '2': 0, '3+': 0, unknown: 0 };
+      s.byHints = { '0': 4, '1': 1, '2+': 0 };
+      statsByDay.set(date, s);
+      return s;
+    }
+    // Seed with a plausible crowd so the summary isn't an empty skeleton.
     s.won = 412;
     s.lost = 96;
     s.abandoned = 23;
@@ -175,8 +203,16 @@ function statsFor(date) {
     for (let n = 1; n <= GAME_MAX_GUESSES; n++) {
       const total = spread[n] ?? 0;
       const hint = Math.round(total * 0.3);
-      s.byGuesses[String(n)] = { plain: total - hint, hint };
+      const plain = total - hint;
+      s.byGuesses[String(n)] = {
+        plain,
+        hint,
+        plainMistakes: Math.round(plain * 0.25),
+        hintMistakes: Math.round(hint * 0.25),
+      };
     }
+    s.byMistakes = { '0': 380, '1': 100, '2': 40, '3+': 11, unknown: 0 };
+    s.byHints = { '0': 350, '1': 120, '2+': 61 };
     statsByDay.set(date, s);
   }
   return statsByDay.get(date);
@@ -360,7 +396,7 @@ const server = http.createServer(async (req, res) => {
     } catch {
       return sendJson(res, 400, { error: 'bad json' });
     }
-    const { date, outcome, guesses, hintsUsed, deviceId } = record ?? {};
+    const { date, outcome, guesses, hintsUsed, mistakes, deviceId } = record ?? {};
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date ?? '') || !['won', 'lost', 'abandoned'].includes(outcome)) {
       return sendJson(res, 400, { error: 'invalid record' });
     }
@@ -370,11 +406,20 @@ const server = http.createServer(async (req, res) => {
       const s = statsFor(date);
       if (outcome === 'won') {
         s.won += 1;
-        const slot = s.byGuesses[String(guesses)] ?? (s.byGuesses[String(guesses)] = { plain: 0, hint: 0 });
-        if (hintsUsed > 0) slot.hint += 1;
-        else slot.plain += 1;
+        const slot =
+          s.byGuesses[String(guesses)] ??
+          (s.byGuesses[String(guesses)] = { plain: 0, hint: 0, plainMistakes: 0, hintMistakes: 0 });
+        if (hintsUsed > 0) {
+          slot.hint += 1;
+          if (mistakes > 0) slot.hintMistakes += 1;
+        } else {
+          slot.plain += 1;
+          if (mistakes > 0) slot.plainMistakes += 1;
+        }
       } else if (outcome === 'lost') s.lost += 1;
       else s.abandoned += 1;
+      s.byMistakes[mistakes == null ? 'unknown' : mistakeBucket(mistakes)] += 1;
+      s.byHints[hintBucket(hintsUsed)] += 1;
     }
     // No `target`, ever (§4.5).
     return sendJson(res, 200, statsFor(date));

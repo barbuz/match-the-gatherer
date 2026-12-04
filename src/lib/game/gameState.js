@@ -2,6 +2,7 @@ import { writable } from 'svelte/store';
 import { dbGet, dbSet } from '../storage/db.js';
 import { recordDailyResult } from '../storage/statsStore.js';
 import { reportDailyResult, fetchDailyStats } from '../api/statsApi.js';
+import { countMistakes } from './consistency.js';
 
 /** Guesses per game. Six matches Wordle's rhythm; a bigger board got tedious. */
 export const MAX_GUESSES = 6;
@@ -11,7 +12,7 @@ export const MAX_GUESSES = 6;
  * Games are persisted per UTC day so a mid-game tab close resumes exactly
  * where the player left off (§8).
  */
-export function createGame({ dayKey, targetName, targetCard }) {
+export function createGame({ dayKey, targetName, targetCard, baseHints = [] }) {
   const storageKey = `mtg:game:${dayKey}`;
   const initial = {
     targetName,
@@ -80,6 +81,7 @@ export function createGame({ dayKey, targetName, targetCard }) {
             won: status === 'won',
             guesses: guesses.length,
             hintsUsed: s.hintsUsed?.length ?? 0,
+            mistakes: countMistakes(guesses, targetCard, baseHints),
           };
         }
         persist(next);
@@ -92,6 +94,7 @@ export function createGame({ dayKey, targetName, targetCard }) {
           outcome: concluded.won ? 'won' : 'lost',
           guesses: concluded.guesses,
           hintsUsed: concluded.hintsUsed,
+          mistakes: concluded.mistakes,
         });
         update((s) => {
           if (s.status === 'playing' || !communityStats) return s;
@@ -141,6 +144,7 @@ export function createGame({ dayKey, targetName, targetCard }) {
           won: s.status === 'won',
           guesses: s.guesses.length,
           hintsUsed: s.hintsUsed?.length ?? 0,
+          mistakes: countMistakes(s.guesses, targetCard, baseHints),
         };
         return s;
       });
@@ -152,6 +156,7 @@ export function createGame({ dayKey, targetName, targetCard }) {
             outcome: concluded.won ? 'won' : 'lost',
             guesses: concluded.guesses,
             hintsUsed: concluded.hintsUsed,
+            mistakes: concluded.mistakes,
           });
       if (!communityStats) return;
       update((s) => {
