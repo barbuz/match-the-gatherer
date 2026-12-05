@@ -33,15 +33,19 @@ export async function getDeviceId() {
 
 /**
  * Report a concluded daily game. Resolves to the day's aggregates
- * (`{ date, won, lost, abandoned, byGuesses }`) or null when the sink is
- * unavailable. Never throws.
+ * (`{ date, won, lost, abandoned, byGuesses, byMistakes, byHints }`) or null
+ * when the sink is unavailable. Never throws.
+ *
+ * `mistakes` is the number of guesses that contradicted an earlier clue; the
+ * backend buckets it into the endgame distributions. Old clients omit it, and
+ * the backend counts those reports as unknown rather than clean.
  *
  * The response never carries the card name (backend spec §4.5): the stats
  * surface is unauthenticated, so neither this nor `fetchDailyStats` returns a
  * `target`. Nothing here needs one — the summary takes the answer from the
  * game's own state.
  */
-export async function reportDailyResult({ date, outcome, guesses, hintsUsed }) {
+export async function reportDailyResult({ date, outcome, guesses, hintsUsed, mistakes }) {
   try {
     const deviceId = await getDeviceId();
     const res = await fetch(`${API_BASE}/api/stats`, {
@@ -52,6 +56,7 @@ export async function reportDailyResult({ date, outcome, guesses, hintsUsed }) {
         outcome,
         guesses,
         hintsUsed,
+        mistakes,
         clientVersion: APP_VERSION,
         deviceId,
       }),

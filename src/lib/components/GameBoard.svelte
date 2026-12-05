@@ -21,7 +21,7 @@
   import CardTimeline from './CardTimeline.svelte';
   import CardImage from './CardImage.svelte';
   import ShareSummary from './ShareSummary.svelte';
-  import CommunityStats from './CommunityStats.svelte';
+  import YouVsWorld from './YouVsWorld.svelte';
   import HintButton from './HintButton.svelte';
   import HintBar from './HintBar.svelte';
   import RevealClue from './RevealClue.svelte';
@@ -234,7 +234,7 @@
       reveal = daily.reveal ?? null;
       targetName = targetCard.name;
       if (token !== setupToken) return; // superseded by a retry
-      game = createGame({ dayKey, targetName, targetCard });
+      game = createGame({ dayKey, targetName, targetCard, baseHints: revealHints(reveal) });
       unsubscribe?.();
       unsubscribe = game.subscribe((s) => (state = s));
       await game.load();
@@ -342,7 +342,13 @@
           {targetCard}
           {baseHints}
         />
-        <CommunityStats stats={state.communityStats} />
+        <YouVsWorld
+          stats={state.communityStats}
+          outcome={state.status === 'won' ? 'won' : 'lost'}
+          guesses={state.guesses.length}
+          hintsUsed={state.hintsUsed?.length ?? 0}
+          mistakes={mistakeCount}
+        />
         <div class="daily-meta">
           <StatsSummary />
           <StreakMeter />

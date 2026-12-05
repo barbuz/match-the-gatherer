@@ -225,6 +225,7 @@ describe('statsApi', () => {
       outcome: 'won',
       guesses: 4,
       hintsUsed: 2,
+      mistakes: 1,
     });
 
     expect(stats).toEqual({ date: '2026-09-15', won: 2 });
@@ -236,6 +237,7 @@ describe('statsApi', () => {
       outcome: 'won',
       guesses: 4,
       hintsUsed: 2,
+      mistakes: 1,
       clientVersion: expect.any(String),
       deviceId: expect.any(String),
     });
