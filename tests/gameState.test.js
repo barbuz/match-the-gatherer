@@ -17,8 +17,8 @@ const TARGET = { name: 'Grizzly Bears', oracle_id: 'abc' };
 const DAY = '2026-09-03';
 const GUESS = { card: { name: 'Elvish Mystic' }, results: [] };
 
-function dailyGame(targetName = TARGET.name) {
-  return createGame({ dayKey: DAY, targetName, targetCard: TARGET });
+function dailyGame(targetName = TARGET.name, options = {}) {
+  return createGame({ dayKey: DAY, targetName, targetCard: TARGET, ...options });
 }
 
 describe('createGame.load', () => {
@@ -226,10 +226,27 @@ describe('createGame — daily result reporting', () => {
       outcome: 'won',
       guesses: 2,
       hintsUsed: 1,
+      mistakes: 0,
     });
     let s;
     g.subscribe((v) => (s = v));
     expect(s.communityStats).toEqual({ date: DAY, won: 1, byGuesses: {} });
+  });
+
+  it('reports the daily clue as a mistake on the first guess', async () => {
+    reportDailyResult.mockResolvedValue({ date: DAY, won: 1 });
+    const g = dailyGame(TARGET.name, {
+      baseHints: [{ kind: 'type', value: 'Creature' }],
+    });
+    await g.addGuess({
+      card: { name: 'Lightning Bolt', oracle_id: 'bolt', type_line: 'Instant' },
+      results: [],
+    });
+    await g.addGuess({ card: { name: TARGET.name, oracle_id: TARGET.oracle_id }, results: [] });
+
+    expect(reportDailyResult).toHaveBeenCalledWith(
+      expect.objectContaining({ outcome: 'won', guesses: 2, mistakes: 1 }),
+    );
   });
 
   it('reports a loss only after the last allowed guess', async () => {

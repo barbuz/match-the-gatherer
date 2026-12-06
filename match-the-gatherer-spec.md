@@ -136,13 +136,15 @@ When a daily game concludes (win or loss), the client `POST`s an anonymous resul
   "outcome": "won|lost|abandoned",
   "guesses": 3,
   "hintsUsed": 1,
+  "mistakes": 1,
   "clientVersion": "0.12.0",
   "deviceId": "…"
 }
 ```
 
 - `deviceId` is a random UUID generated once per install and stored locally; the server dedupes on `(date, deviceId)`, so a replay/reload never double-counts and never blocks play.
-- The response body carries the day's aggregates (`won`, `lost`, `abandoned`, `byGuesses`), which the end-of-game summary renders as a worldwide distribution alongside the player's own share text.
+- `mistakes` is the number of guesses that contradicted a clue already on screen (`countMistakes()`), including the daily reveal. It is reported so the global endgame can separate clean solves from lucky ones; a client that omits it is counted as `unknown`, never as clean.
+- The response body carries the day's aggregates (`won`, `lost`, `abandoned`, `byGuesses`, `byMistakes`, `byHints`). `YouVsWorld.svelte` renders three distributions — solve length, hints used and mistakes — with the player's own bucket highlighted. It has four states: no aggregates → nothing; one player → "First to finish today" with the result chips only; fewer than 20 players → the strips with raw counts; 20+ → percentages. A result missing from a cached aggregate (the 60 s read cache can predate the write) is not highlighted and is called out.
 - Reporting is best-effort telemetry: offline, `400`, or `429` responses are swallowed and never block the summary. A concluded game restored from local storage refreshes its aggregates on load: if the original report never landed it re-`POST`s (idempotent server-side), otherwise it reads them back with `GET <api>/api/stats/<date>` (backend spec §4.4), whose 60-second shared cache keeps reloads off the backend.
 Total cost per player per day: **2 backend requests** in the common path (one `GET /api/daily`, one `POST /api/stats`); reloading an already-finished game adds at most one shared-cached `GET /api/stats/<date>`.
 
@@ -254,7 +256,8 @@ match-the-gatherer/
 │   │   │   ├── scoring.js        # §11 — weighted property similarity → 6 match levels
 │   │   │   ├── countColors.js    # §8/§11 — shared match-count color bands + log scale
 │   │   │   ├── barTarget.js      # §8 — pure chooser for the Hint bar's displayed count
-│   │   │   └── gameState.js      # store: guesses, remaining attempts, win/loss, persisted per day
+│   │   │   ├── gameState.js      # store: guesses, remaining attempts, win/loss, persisted per day
+│   │   │   └── worldStats.js     # §5.1 — pure endgame distributions, phases and captions
 │   │   │
 │   │   ├── storage/
 │   │   │   ├── db.js             # thin idb-keyval wrapper (get/set/del helpers)
@@ -273,7 +276,7 @@ match-the-gatherer/
 │   │       ├── StatsSummary.svelte   # §8 — minimal local stats block
 │   │       ├── ShareSummary.svelte   # §11 — emoji-bar summary + copy-to-clipboard
 │   │       ├── HintBar.svelte         # §11 — count-gradient bar under the Hint button
-│   │       ├── CommunityStats.svelte # §5.1 — worldwide by-guess distribution from the backend
+│   │       ├── YouVsWorld.svelte     # §5.1 — personal result against the day's three distributions
 │   │       ├── ThemeToggle.svelte    # §12 — light/dark switch
 │   │       └── VersionFooter.svelte  # §11 — shows service-worker version string
 │   │

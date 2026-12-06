@@ -63,8 +63,14 @@ Pitfalls that make this silently lie:
   it must **never** fall back to a locally-picked card.
 - **Result reporting** (`src/lib/api/statsApi.js`, wired in
   `gameState.js addGuess`): when a daily game concludes, `POST /api/stats`
-  with `{date, outcome, guesses, hintsUsed, clientVersion, deviceId}` and the
-  response's day aggregates render via `CommunityStats.svelte`. A random
+  with `{date, outcome, guesses, hintsUsed, mistakes, clientVersion, deviceId}`
+  and the response's day aggregates render via `YouVsWorld.svelte`. `mistakes`
+  is `countMistakes(guesses, targetCard, baseHints)`, so `createGame()` takes
+  the daily reveal's `baseHints` (a first guess that lacks the revealed word is
+  a mistake). The backend buckets it into `byMistakes`/`byHints`; a report that
+  omits `mistakes` is counted as `unknown`, never as clean. **Deploy the
+  backend before the frontend**: the old backend rejects unknown fields, so a
+  new client's `mistakes` field would 400 until it is live. A random
   `deviceId` is generated once per install and stored in `mtg:device-id`;
   the server dedupes on `(date, deviceId)`. Reporting is best-effort — offline/
   `400`/`429` resolve to `null` and never block the summary. A concluded game
@@ -75,6 +81,20 @@ Pitfalls that make this silently lie:
   the spec's budget of 2 requests per player (a reload adds one CDN-absorbed
   read). The read omits `target` for a live day, which the summary doesn't need
   (it already knows the card).
+- **Endgame "You vs. the world"** (`YouVsWorld.svelte`, shaped by the pure
+  `game/worldStats.js`): three strips — solve length (wins plus an explicit
+  `Out` segment), hints used and mistakes — with the player's bucket
+  highlighted. `worldPhase()` gates the presentation: no aggregates render
+  nothing; one player renders "First to finish today" with the result chips
+  and no comparison; fewer than `WORLD_FULL_AT` (20) players show the strips
+  but use raw counts; only a full sample uses percentages. A highlighted bucket with
+  zero players marks the result as not yet in the cached aggregate (the 60 s
+  `GET /api/stats` cache can predate the write) and is not highlighted.
+  `byMistakes.unknown` is excluded from the mistake denominator and noted
+  separately; a partial `byHints` sample uses its own bucket sum and is noted
+  too. The block replaces the old hint-only histogram; `byGuesses` is
+  still the solve-length source and `histogramRows()` still covers legacy
+  7–10-guess buckets.
 - The backend owns selection (FNV-1a over the UTC date key, `A-`-filtered name
   list, attempt-seeded rerolls, vintage-legal + non-reprint). `dailySeed.js`
   keeps `utcDateKey` plus the pure hash/index reference covered by tests; the
