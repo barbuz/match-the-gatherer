@@ -43,4 +43,4 @@ with every change.
 
 ## Licence
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE). The licence covers the code, not the app icons, the Scryfall logo or the barbuz mark; see [NOTICE](NOTICE).
