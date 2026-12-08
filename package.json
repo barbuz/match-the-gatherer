@@ -2,6 +2,7 @@
   "name": "match-the-gatherer",
   "private": true,
   "version": "0.9.0",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",

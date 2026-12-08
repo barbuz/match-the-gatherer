@@ -40,3 +40,7 @@ Pushes to `main` (or a manual dispatch) build and deploy to GitHub Pages via
 `.github/workflows/deploy.yml`. The service-worker version string lives in
 `src/lib/version.js` and is shown in small print in the footer — bump it
 with every change.
+
+## Licence
+
+MIT — see [LICENSE](LICENSE).
