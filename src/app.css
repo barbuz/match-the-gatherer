@@ -3,7 +3,7 @@
 /*
  * Match the Gatherer runs on the barbuz night palette by default, and on the
  * warm day palette when the player asks for light. The theme is a palette
- * switch only: Bricolage carries the display voice, Instrument Sans the reading
+ * switch only: Exo 2 carries the display voice, Instrument Sans the reading
  * text, and JetBrains Mono the data, so it reads as one app, not a flip between
  * two sites.
  *
@@ -12,8 +12,8 @@
  */
 
 :root {
-  --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
-  --font-body: 'Bricolage Grotesque', system-ui, sans-serif;
+  --font-display: 'Exo 2', system-ui, sans-serif;
+  --font-body: 'Exo 2', system-ui, sans-serif;
   --font-ui: 'Instrument Sans', system-ui, sans-serif;
   --font-display-weight: 800;
 
