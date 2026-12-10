@@ -17,10 +17,10 @@
   export let initialCount = null;
   /** True while a Scryfall count query is in flight (shows the spinner). */
   export let pending = false;
-  /** Guesses still available, or null once the game is over. */
-  export let remaining = null;
-  /** Guess budget, used to scale the remaining-count emphasis. */
-  export let maxRemaining = null;
+  /** Guesses still available; null hides the line. */
+  export let guessesLeft = null;
+  /** Total guess budget, used to scale the remaining-count emphasis. */
+  export let maxGuesses = null;
 
   // Gradient stops are static for a given scale; compute once.
   const stops = gradientStops();
@@ -113,13 +113,13 @@
       {/if}
     </div>
   </div>
-  {#if remaining != null}
+  {#if guessesLeft != null}
     <p class="remaining">
       <span
         class="remaining__count"
-        style={`font-weight: ${remainingWeight(remaining, maxRemaining)}`}
-      >{remaining}</span>
-      {remaining === 1 ? 'guess' : 'guesses'} left
+        style={`font-weight: ${remainingWeight(guessesLeft, maxGuesses)}`}
+      >{guessesLeft}</span>
+      {guessesLeft === 1 ? 'guess' : 'guesses'} left
     </p>
   {/if}
 </div>

@@ -369,8 +369,8 @@
         count={barCount}
         initialCount={preGuessCount ?? names.length}
         pending={countPending}
-        remaining={gameOverVisible ? null : remaining}
-        maxRemaining={MAX_GUESSES}
+        guessesLeft={remaining}
+        maxGuesses={MAX_GUESSES}
       />
       {#if submitError}
         <p class="error-msg">{submitError}</p>

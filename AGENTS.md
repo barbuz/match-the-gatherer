@@ -404,7 +404,7 @@ Pitfalls that make this silently lie:
   at the edges, rather than spreading the five colors evenly.
 - **HintBar animation** (`HintBar.svelte`): a **"Possible cards:"** label sits to
   the left of the bar. The **"N guesses left"** count sits under the bar
-  (`remaining`/`maxRemaining` props; hidden once the outcome is revealed) and its
+  (`guessesLeft`/`maxGuesses` props; hidden once the outcome is revealed) and its
   number's font weight ramps from 400 at a full budget to 800 on the last guess
   via the pure `remaining.js` `remainingWeight()`, so the shrinking budget is
   visible at a glance. A pointer slides to the latest count and the number
