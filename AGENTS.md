@@ -403,7 +403,11 @@ Pitfalls that make this silently lie:
   place each color flat across the middle of its band and blend to its neighbor
   at the edges, rather than spreading the five colors evenly.
 - **HintBar animation** (`HintBar.svelte`): a **"Possible cards:"** label sits to
-  the left of the bar. A pointer slides to the latest count and the number
+  the left of the bar. The **"N guesses left"** count sits under the bar
+  (`remaining`/`maxRemaining` props; hidden once the outcome is revealed) and its
+  number's font weight ramps from 400 at a full budget to 800 on the last guess
+  via the pure `remaining.js` `remainingWeight()`, so the shrinking budget is
+  visible at a glance. A pointer slides to the latest count and the number
   **visibly counts up or down** to the new value (a ~0.7 s `requestAnimationFrame`
   ease-out; the pointer position is derived from the animated value so digits and
   caret stay in lockstep). The jump can span tens of thousands, but only the ~42
@@ -474,16 +478,17 @@ Pitfalls that make this silently lie:
   header itself carries only the day. The share block is markdown-only:
   `scoring.js shareSummary()` returns `{ title, url, rows }` as data, and
   `ShareSummary.svelte` renders it as markup — the header is a real `<a>` to the
-  app, one `<p>` per bar row, no box/frame — while `formatShareText()`
+  app while the link is included, one `<p>` per bar row, no box/frame — while `formatShareText()`
   / `buildShareText()` flatten the same summary to `[title](url)` + rows for the
   clipboard, so the copied text and the screen can never disagree. The rows are
   `text-align: left` inside a fit-content block that the flex parent centers, so
   the bars share one left edge (a row ending in the 🔮 hint marker would
   otherwise be centred on its own longer width and read as skewed); the block is
   still centred on the page as a whole. An **Include link** checkbox beside the
-  copy button (checked by default) drops the markdown link from the *copied*
-  text only — `formatShareText(summary, { includeLink })` then emits the bare
-  `Match the Gatherer <date>` title. The on-screen header is always a link.
+  copy button (checked by default) controls the link in **both** places: it drops
+  the markdown link from the *copied* text — `formatShareText(summary,
+  { includeLink })` then emits the bare `Match the Gatherer <date>` title — and
+  renders the on-screen header as plain text instead of an `<a>`.
 
   The per-guess result is recomputed from the persisted guesses, so
   it needs no storage schema change and works on a reloaded daily game.

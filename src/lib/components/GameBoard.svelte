@@ -297,9 +297,6 @@
     <p class="hint">
       <span class="hint__label">daily puzzle</span>
       <span class="hint__date">{dayKey} (UTC)</span>
-      {#if !gameOverVisible}
-        · {remaining} {remaining === 1 ? 'guess' : 'guesses'} left
-      {/if}
     </p>
 
     {#if gameOverVisible}
@@ -368,7 +365,13 @@
       {#if hintLink.warning}
         <p class="hint-warning" role="status">{hintLink.warning}</p>
       {/if}
-      <HintBar count={barCount} initialCount={preGuessCount ?? names.length} pending={countPending} />
+      <HintBar
+        count={barCount}
+        initialCount={preGuessCount ?? names.length}
+        pending={countPending}
+        remaining={gameOverVisible ? null : remaining}
+        maxRemaining={MAX_GUESSES}
+      />
       {#if submitError}
         <p class="error-msg">{submitError}</p>
       {/if}

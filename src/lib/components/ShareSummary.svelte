@@ -17,8 +17,8 @@
   export let revealCount = null;
 
   let copied = false;
-  /** Checkbox beside the copy button: the on-screen header is always a link, but
-   * the copied markdown can drop it (a plain title reads better in some chats). */
+  /** Checkbox beside the copy button: drops the link from both the on-screen
+   * header and the copied markdown (a plain title reads better in some chats). */
   let includeLink = true;
 
   $: url = typeof location !== 'undefined' ? location.origin + location.pathname : '';
@@ -56,7 +56,7 @@
 
 <div class="share">
   <p class="share-header">
-    {#if summary.url}
+    {#if summary.url && includeLink}
       <a href={summary.url}>{summary.title}</a>
     {:else}
       {summary.title}

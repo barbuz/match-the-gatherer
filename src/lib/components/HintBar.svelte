@@ -9,6 +9,7 @@
    */
   import { onDestroy } from 'svelte';
   import { logPosition, gradientStops, countColor } from '../game/countColors.js';
+  import { remainingWeight } from '../game/remaining.js';
 
   /** Latest still-matching count, or null while it is still resolving. */
   export let count = null;
@@ -16,6 +17,10 @@
   export let initialCount = null;
   /** True while a Scryfall count query is in flight (shows the spinner). */
   export let pending = false;
+  /** Guesses still available, or null once the game is over. */
+  export let remaining = null;
+  /** Guess budget, used to scale the remaining-count emphasis. */
+  export let maxRemaining = null;
 
   // Gradient stops are static for a given scale; compute once.
   const stops = gradientStops();
@@ -86,29 +91,45 @@
   $: valueColor = ready ? countColor(shown) : 'var(--muted)';
 </script>
 
-<div class="hintbar">
-  <span class="label">Possible cards:</span>
-  <div class="bar">
-    <div class="track" style={`background: ${gradient}`}></div>
-    {#if ready}
-      <div class="pointer" style={`left: ${(pos * 100).toFixed(3)}%`} title={`${shown.toLocaleString()} matching cards`}>
-        <span class="caret" aria-hidden="true"></span>
-        <span class="value" style={`color: ${valueColor}`}>
-          {value}
-          {#if pending}
-            <span class="spinner" role="status" aria-label="counting"></span>
-          {/if}
+<div class="hintbar-wrap">
+  <div class="hintbar">
+    <span class="label">Possible cards:</span>
+    <div class="bar">
+      <div class="track" style={`background: ${gradient}`}></div>
+      {#if ready}
+        <div class="pointer" style={`left: ${(pos * 100).toFixed(3)}%`} title={`${shown.toLocaleString()} matching cards`}>
+          <span class="caret" aria-hidden="true"></span>
+          <span class="value" style={`color: ${valueColor}`}>
+            {value}
+            {#if pending}
+              <span class="spinner" role="status" aria-label="counting"></span>
+            {/if}
+          </span>
+        </div>
+      {:else}
+        <span class="value pending">
+          <span class="spinner" role="status" aria-label="loading"></span>
         </span>
-      </div>
-    {:else}
-      <span class="value pending">
-        <span class="spinner" role="status" aria-label="loading"></span>
-      </span>
-    {/if}
+      {/if}
+    </div>
   </div>
+  {#if remaining != null}
+    <p class="remaining">
+      <span
+        class="remaining__count"
+        style={`font-weight: ${remainingWeight(remaining, maxRemaining)}`}
+      >{remaining}</span>
+      {remaining === 1 ? 'guess' : 'guesses'} left
+    </p>
+  {/if}
 </div>
 
 <style>
+  .hintbar-wrap {
+    width: 100%;
+    max-width: 20rem;
+    margin: 0.5rem auto 0;
+  }
   .hintbar {
     display: flex;
     /* Align to the top so the label can be centred on the *track* (the bar
@@ -116,8 +137,16 @@
     align-items: flex-start;
     gap: 0.5rem;
     width: 100%;
-    max-width: 20rem;
-    margin: 0.5rem auto 0;
+  }
+  .remaining {
+    margin: 0.3rem 0 0;
+    text-align: center;
+    font-size: 0.72rem;
+    color: var(--muted);
+  }
+  .remaining__count {
+    color: var(--fg);
+    font-variant-numeric: tabular-nums;
   }
   .label {
     flex: 0 0 auto;
