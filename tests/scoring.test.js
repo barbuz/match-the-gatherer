@@ -502,7 +502,9 @@ describe('buildShareText with the pre-revealed clue', () => {
     // Markdown is the only form: no format toggle to switch away from the link.
     expect(component).not.toContain('plaintext');
     expect(component).not.toContain('aria-pressed');
-    // The header is an anchor, not a `[title](url)` string inside a <pre>.
+    // The header is an anchor (while the link is included), not a
+    // `[title](url)` string inside a <pre>.
+    expect(component).toContain('{#if summary.url && includeLink}');
     expect(component).toContain('<a href={summary.url}>{summary.title}</a>');
     expect(component).not.toContain('<pre');
     // Centered and unframed.
