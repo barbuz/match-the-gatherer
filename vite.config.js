@@ -30,6 +30,8 @@ export default defineConfig({
       },
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,svg,png}'],
+        // og.png is read by link scrapers, never by the app.
+        globIgnores: ['**/og.png'],
       },
     }),
   ],
