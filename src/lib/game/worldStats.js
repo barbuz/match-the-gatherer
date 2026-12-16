@@ -20,6 +20,24 @@ export function worldTotal(stats) {
   return (stats.won ?? 0) + (stats.lost ?? 0) + (stats.abandoned ?? 0);
 }
 
+/**
+ * Pick the fresher of two aggregate snapshots.
+ *
+ * Results only accumulate within a day (the backend dedupes per `(date,
+ * deviceId)` and never deletes), so a snapshot with fewer results than the one
+ * we already hold predates it. That is not hypothetical: `GET /api/stats/<date>`
+ * is shared-cached for 60 s, so a reload right after playing can be served a
+ * body from before this device's own report — which would drop the player out
+ * of the counts they are looking at. Keeping the larger snapshot keeps their
+ * result in the numbers, and never counts it twice: the two are alternatives,
+ * not a merge.
+ */
+export function freshestStats(prev, next) {
+  if (!prev) return next;
+  if (!next) return prev;
+  return worldTotal(next) >= worldTotal(prev) ? next : prev;
+}
+
 export function worldPhase(stats) {
   const total = worldTotal(stats);
   if (total <= 0) return 'none';

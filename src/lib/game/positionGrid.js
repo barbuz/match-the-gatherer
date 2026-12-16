@@ -33,9 +33,9 @@ export function positionColumns(max = MAX_GUESSES) {
 }
 
 /** Mark geometry: a column of dots, or one bar when the dots stop separating. */
-export const MARK_HEIGHT = 34;
-export const MARK_DOT = 5;
-export const MARK_PITCH = 7;
+export const MARK_HEIGHT = 44;
+export const MARK_DOT = 6;
+export const MARK_PITCH = 8;
 /** Below this much advance per dot, a stack has fused into a column. */
 export const MARK_ADVANCE = 2;
 

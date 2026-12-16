@@ -10,6 +10,7 @@
   import { worldPhase, worldSelf } from '../game/worldStats.js';
   import {
     MARK_DOT,
+    MARK_HEIGHT,
     POSITION_OUT,
     gridFromPositions,
     markMode,
@@ -61,7 +62,11 @@
     </div>
   </section>
 {:else if phase !== 'none' && grid.total > 0}
-  <section class="world" aria-labelledby="world-title">
+  <section
+    class="world"
+    aria-labelledby="world-title"
+    style={`--mark-h:${MARK_HEIGHT}px;--mark-dot:${MARK_DOT}px`}
+  >
     <div class="world__head">
       <h3 id="world-title">You vs. the world</h3>
       <span class="world__total">{grid.total} {grid.total === 1 ? 'player' : 'players'}</span>
@@ -293,7 +298,7 @@
     width: 100%;
     align-items: flex-end;
     gap: 1px;
-    height: 34px;
+    height: var(--mark-h);
     border-bottom: 1px solid var(--line);
   }
   .unit__col {
@@ -307,8 +312,8 @@
     position: absolute;
     bottom: 0;
     left: 50%;
-    width: 5px;
-    border-radius: 2.5px;
+    width: var(--mark-dot);
+    border-radius: 999px;
     background: var(--accent);
     transform: translateX(-50%);
   }
@@ -317,8 +322,8 @@
   }
   .dot {
     display: inline-block;
-    width: 5px;
-    height: 5px;
+    width: var(--mark-dot);
+    height: var(--mark-dot);
     border-radius: 50%;
     background: var(--accent);
   }
@@ -367,8 +372,8 @@
   }
   .map-key .unit__bar {
     position: static;
-    width: 5px;
-    height: 10px;
+    width: var(--mark-dot);
+    height: calc(var(--mark-dot) * 2);
     transform: none;
   }
 </style>

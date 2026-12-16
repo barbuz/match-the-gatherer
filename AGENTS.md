@@ -91,9 +91,11 @@ Pitfalls that make this silently lie:
   overlap more and more, and the column fuses into a solid run. The bar is not
   a second encoding — it is that fused run, with rounded ends matching the dot
   radius, so the silhouette is unchanged across the switch and the column just
-  stops resolving into separate dots. `MARK_ADVANCE` (2 px, i.e. 16 players in
-  the busiest column) is the fusion point; switching earlier would drop dots
-  that are still countable. Count and height are identical either way, and the
+  stops resolving into separate dots. `MARK_ADVANCE` (2 px) is the fusion
+  point — 21 players in the busiest column with the current 44 px mark area and
+  6 px dots, a count the tests derive rather than hardcode so retuning the
+  geometry can't leave a stale threshold behind; switching earlier would drop
+  dots that are still countable. Count and height are identical either way, and the
   threshold is global (`grid.maxColumn`) so no two cells disagree about what a
   dot means. A cell is **only its marks** — no per-cell number, which would
   cost a row of vertical space in every cell to print two characters in a
@@ -106,10 +108,20 @@ Pitfalls that make this silently lie:
   migration. `worldPhase()` still gates the presentation: no aggregates render
   nothing; one player renders "First to finish today" with the result chips and
   no comparison; fewer than `WORLD_FULL_AT` (20) players show the map under an
-  "Early day" line. A player whose cell is empty (the 60 s `GET /api/stats`
-  cache can predate the write) gets a note rather than a highlight. The header
-  count is the map's own total, so the number and the dots always agree;
-  abandoned games have no solve length and stay off the map. The three strips
+  "Early day" line. The header count is the map's own total, so the label and
+  the marks always agree; abandoned games have no solve length and stay off the
+  map.
+  - **Your own result is always in the numbers.** The backend counts it: both
+    `POST /api/stats` paths re-project the day's rows after the write (and after
+    a dedupe hit), so the response the client stores already includes it. The
+    one hole is the read-only refresh on reload — `GET /api/stats/<date>` is
+    shared-cached for 60 s, so it can return a body from *before* this device's
+    report. `worldStats.js freshestStats()` therefore keeps whichever snapshot
+    has more results (`won + lost + abandoned`): counts only accumulate within
+    a day, so the smaller one is the stale one. That is an either/or choice,
+    never a merge, so it cannot count a player twice. A cell that is still
+    empty for the player (a report that never counted, e.g. a `429`) gets a
+    note rather than a highlight. The three strips
   (`worldRows()`, `histogramRows()`) are gone with it.
 - The backend owns selection (FNV-1a over the UTC date key, `A-`-filtered name
   list, attempt-seeded rerolls, vintage-legal + non-reprint). `dailySeed.js`

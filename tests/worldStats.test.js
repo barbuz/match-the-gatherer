@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { WORLD_FULL_AT, worldPhase, worldSelf, worldTotal } from '../src/lib/game/worldStats.js';
+import {
+  freshestStats,
+  WORLD_FULL_AT,
+  worldPhase,
+  worldSelf,
+  worldTotal,
+} from '../src/lib/game/worldStats.js';
 
 const STATS = { won: 1106, lost: 252, abandoned: 0 };
 
@@ -36,5 +42,28 @@ describe('worldSelf', () => {
       hints: '0',
       mistakes: '2',
     });
+  });
+});
+
+describe('freshestStats', () => {
+  const day = (won, lost = 0, abandoned = 0) => ({ won, lost, abandoned });
+
+  it('takes the read when it is at least as fresh', () => {
+    expect(freshestStats(day(3), day(5))).toEqual(day(5));
+    expect(freshestStats(day(3), day(3))).toEqual(day(3));
+  });
+
+  it('keeps the held snapshot when a cached read predates it', () => {
+    // The 60 s shared cache can serve a body from before this device's report.
+    expect(freshestStats(day(5), day(4))).toEqual(day(5));
+  });
+
+  it('counts abandoned games when comparing, so a read cannot lose one', () => {
+    expect(freshestStats(day(2, 0, 1), day(2))).toEqual(day(2, 0, 1));
+  });
+
+  it('passes through whichever side exists', () => {
+    expect(freshestStats(null, day(2))).toEqual(day(2));
+    expect(freshestStats(day(2), null)).toEqual(day(2));
   });
 });

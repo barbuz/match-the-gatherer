@@ -2,6 +2,7 @@ import { writable } from 'svelte/store';
 import { dbGet, dbSet } from '../storage/db.js';
 import { recordDailyResult } from '../storage/statsStore.js';
 import { reportDailyResult, fetchDailyStats } from '../api/statsApi.js';
+import { freshestStats } from './worldStats.js';
 import { countMistakes } from './consistency.js';
 
 /** Guesses per game. Six matches Wordle's rhythm; a bigger board got tedious. */
@@ -161,7 +162,7 @@ export function createGame({ dayKey, targetName, targetCard, baseHints = [] }) {
       if (!communityStats) return;
       update((s) => {
         if (s.status === 'playing') return s;
-        const next = { ...s, communityStats };
+        const next = { ...s, communityStats: freshestStats(s.communityStats, communityStats) };
         persist(next);
         return next;
       });

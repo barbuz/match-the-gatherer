@@ -112,6 +112,10 @@ describe('outcomeSentence', () => {
   });
 });
 
+/** The last column size drawn as dots, derived so retuning the geometry can't
+ *  leave a stale number in here. */
+const lastDotColumn = () => Math.ceil((MARK_HEIGHT - MARK_DOT) / MARK_ADVANCE) + 1;
+
 describe('markMode', () => {
   it('keeps the full pitch while the stack fits', () => {
     expect(markMode(1)).toEqual({ pitch: MARK_PITCH, barMode: false });
@@ -122,13 +126,14 @@ describe('markMode', () => {
     const overlapping = markMode(8);
     expect(overlapping.pitch).toBeLessThan(MARK_DOT);
     expect(overlapping.barMode).toBe(false);
-    expect(markMode(15).barMode).toBe(false);
+    expect(markMode(lastDotColumn()).barMode).toBe(false);
   });
 
   it('switches to the bar only once the stack has fused', () => {
-    expect(markMode(15).pitch).toBeGreaterThanOrEqual(MARK_ADVANCE);
-    expect(markMode(16).pitch).toBeLessThan(MARK_ADVANCE);
-    expect(markMode(16).barMode).toBe(true);
+    const last = lastDotColumn();
+    expect(markMode(last).pitch).toBeGreaterThanOrEqual(MARK_ADVANCE);
+    expect(markMode(last + 1).pitch).toBeLessThan(MARK_ADVANCE);
+    expect(markMode(last + 1).barMode).toBe(true);
   });
 
   it('never returns a pitch that overflows the mark area', () => {
