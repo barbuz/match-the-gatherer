@@ -86,9 +86,16 @@ Pitfalls that make this silently lie:
   used across, mistakes up the left margin, and the solve-length split drawn
   inside each cell (one column per guess count plus `out`). Your cell gets a
   dashed accent edge, your own solve sits as a dark dot on its column, and
-  tapping a cell moves the readout to it. Marks are stacked dots until they
-  crowd, then one bar per column; both are drawn from the same count, so the
-  switch never changes the reading.
+  tapping a cell moves the readout to it. A column is a stack of **dots that
+  keep their size**: as it fills, `markMode()` shrinks the pitch, the dots
+  overlap more and more, and the column fuses into a solid run. The bar is not
+  a second encoding — it is that fused run, with rounded ends matching the dot
+  radius, so the silhouette is unchanged across the switch and the column just
+  stops resolving into separate dots. `MARK_ADVANCE` (2 px, i.e. 16 players in
+  the busiest column) is the fusion point; switching earlier would drop dots
+  that are still countable. Count and height are identical either way, and the
+  threshold is global (`grid.maxColumn`) so no two cells disagree about what a
+  dot means.
   `positionGrid.js` folds the backend's **raw** `byPosition` pairs
   (`"<hints>-<mistakes>"` → guess-count split) into the 3×3 grid and buckets
   both axes at `0 / 1 / 2+`. Those bucket edges are a presentation choice and

@@ -32,6 +32,35 @@ export function positionColumns(max = MAX_GUESSES) {
   return columns;
 }
 
+/** Mark geometry: a column of dots, or one bar when the dots stop separating. */
+export const MARK_HEIGHT = 34;
+export const MARK_DOT = 5;
+export const MARK_PITCH = 7;
+/** Below this much advance per dot, a stack has fused into a column. */
+export const MARK_ADVANCE = 2;
+
+/**
+ * How a cell draws a column of `maxColumn` players.
+ *
+ * A column is a stack of dots at `pitch`, shrinking from `MARK_PITCH` once the
+ * stack would outgrow the mark area. The dots keep their size, so they overlap
+ * more and more as the column fills, and the column fuses into a solid run.
+ *
+ * The bar is not a second encoding: it is that fused run. Its ends are rounded
+ * to the dot's radius, so at the switch its silhouette is exactly the stack's —
+ * the column simply stops resolving into separate dots. That is why the switch
+ * waits for `pitch < MARK_ADVANCE`: earlier would drop the dots while they are
+ * still countable, later would keep drawing a stack that already reads as one
+ * shape. Count and height are identical either way.
+ *
+ * `maxColumn` is the busiest column in the whole grid, not per cell: one scale
+ * for every cell, so no two cells disagree about what a dot means.
+ */
+export function markMode(maxColumn) {
+  const pitch = Math.min(MARK_PITCH, (MARK_HEIGHT - MARK_DOT) / Math.max(1, maxColumn - 1));
+  return { pitch, barMode: pitch < MARK_ADVANCE };
+}
+
 /** The player's own cell and column, for the highlight. */
 export function positionOf({ outcome, guesses, hintsUsed, mistakes }) {
   return {

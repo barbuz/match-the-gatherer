@@ -9,8 +9,10 @@
    */
   import { worldPhase, worldSelf } from '../game/worldStats.js';
   import {
+    MARK_DOT,
     POSITION_OUT,
     gridFromPositions,
+    markMode,
     outcomeSentence,
     positionOf,
   } from '../game/positionGrid.js';
@@ -20,13 +22,6 @@
   export let guesses = 0;
   export let hintsUsed = 0;
   export let mistakes = 0;
-
-  // Marks: stacked dots until they crowd, then one bar per column. Both are
-  // drawn from the same count, so the switch never changes the reading.
-  const UNIT_H = 34;
-  const DOT = 5;
-  const PITCH = 7;
-  const BAR_AT = 2;
 
   const cellKey = (cell) => `${cell.hi}-${cell.mi}`;
 
@@ -38,8 +33,9 @@
   $: youKey = `${you.hi}-${you.mi}`;
   $: selectedKey = picked ?? youKey;
   $: selected = grid.cells.find((cell) => cellKey(cell) === selectedKey) ?? null;
-  $: pitch = Math.min(PITCH, (UNIT_H - DOT) / Math.max(1, grid.maxColumn - 1));
-  $: barMode = pitch < BAR_AT;
+  $: marks = markMode(grid.maxColumn);
+  $: pitch = marks.pitch;
+  $: barMode = marks.barMode;
   $: self = worldSelf({ outcome, guesses, hintsUsed, mistakes });
   $: guessChip =
     self.guesses === 'Out'
@@ -104,7 +100,7 @@
                       <span
                         class="unit__bar"
                         class:unit__bar--out={column.key === POSITION_OUT}
-                        style={`height:${(column.value - 1) * pitch + DOT}px`}
+                        style={`height:${(column.value - 1) * pitch + MARK_DOT}px`}
                       ></span>
                     {:else}
                       {#each Array(column.value) as _, i}

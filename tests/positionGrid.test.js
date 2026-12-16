@@ -1,7 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import {
+  MARK_ADVANCE,
+  MARK_DOT,
+  MARK_HEIGHT,
+  MARK_PITCH,
   POSITION_OUT,
   gridFromPositions,
+  markMode,
   outcomeSentence,
   parsePositionKey,
   positionColumns,
@@ -104,5 +109,32 @@ describe('outcomeSentence', () => {
   it('returns nothing for an empty cell', () => {
     expect(sentenceFor({})).toBe('');
     expect(outcomeSentence(null)).toBe('');
+  });
+});
+
+describe('markMode', () => {
+  it('keeps the full pitch while the stack fits', () => {
+    expect(markMode(1)).toEqual({ pitch: MARK_PITCH, barMode: false });
+    expect(markMode(5)).toEqual({ pitch: MARK_PITCH, barMode: false });
+  });
+
+  it('keeps the dots at full size so they overlap and fuse', () => {
+    const overlapping = markMode(8);
+    expect(overlapping.pitch).toBeLessThan(MARK_DOT);
+    expect(overlapping.barMode).toBe(false);
+    expect(markMode(15).barMode).toBe(false);
+  });
+
+  it('switches to the bar only once the stack has fused', () => {
+    expect(markMode(15).pitch).toBeGreaterThanOrEqual(MARK_ADVANCE);
+    expect(markMode(16).pitch).toBeLessThan(MARK_ADVANCE);
+    expect(markMode(16).barMode).toBe(true);
+  });
+
+  it('never returns a pitch that overflows the mark area', () => {
+    for (const maxColumn of [1, 8, 16, 100, 1400]) {
+      const { pitch } = markMode(maxColumn);
+      expect((maxColumn - 1) * pitch + MARK_DOT).toBeLessThanOrEqual(MARK_HEIGHT + 0.001);
+    }
   });
 });

@@ -219,6 +219,19 @@ function statsFor(date) {
       statsByDay.set(date, s);
       return s;
     }
+    if (SEED === 'band') {
+      // The busiest column sits just under the dots->bars switch, so the
+      // overlap is visible instead of implied.
+      s.won = 18;
+      s.lost = 3;
+      s.byGuesses['6'] = { plain: 15, hint: 0, plainMistakes: 0, hintMistakes: 0 };
+      s.byGuesses['4'] = { plain: 3, hint: 0, plainMistakes: 0, hintMistakes: 0 };
+      s.byMistakes = { '0': 15, '1': 3, '2': 3, '3+': 0 };
+      s.byHints = { '0': 16, '1': 3, '2+': 2 };
+      s.byPosition = { '0-0': { '6': 15 }, '1-1': { '4': 3 }, '2-2': { out: 3 } };
+      statsByDay.set(date, s);
+      return s;
+    }
     if (SEED === 'small') {
       s.won = 4;
       s.lost = 1;
