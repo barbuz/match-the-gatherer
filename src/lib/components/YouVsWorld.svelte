@@ -90,6 +90,7 @@
             aria-label={`${cell.hLabel} hints, ${cell.mLabel} mistakes: ${cell.total} ${
               cell.total === 1 ? 'player' : 'players'
             }`}
+            on:mouseenter={() => (picked = cellKey(cell))}
             on:click={() => (picked = cellKey(cell))}
           >
             <span class="unit">
@@ -121,7 +122,6 @@
                 </span>
               {/each}
             </span>
-            <span class="cell__n">{cell.total}</span>
           </button>
         {/each}
       {/each}
@@ -265,12 +265,8 @@
     transform: rotate(180deg);
   }
   .cell {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 0.15rem;
-    min-height: 3.5rem;
-    padding: 0.18rem 0.22rem 0.2rem;
+    display: block;
+    padding: 0.2rem 0.22rem;
     border: 1px solid var(--line);
     border-radius: 4px;
     background: var(--surface-2);
@@ -292,19 +288,9 @@
   .cell--zero {
     opacity: 0.7;
   }
-  .cell__n {
-    color: var(--muted);
-    font-family: var(--font-mono);
-    font-size: 0.52rem;
-    font-variant-numeric: tabular-nums;
-  }
-  .cell--you .cell__n {
-    color: var(--fg);
-    font-weight: 600;
-  }
-
   .unit {
     display: flex;
+    width: 100%;
     align-items: flex-end;
     gap: 1px;
     height: 34px;

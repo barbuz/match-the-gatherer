@@ -95,7 +95,10 @@ Pitfalls that make this silently lie:
   the busiest column) is the fusion point; switching earlier would drop dots
   that are still countable. Count and height are identical either way, and the
   threshold is global (`grid.maxColumn`) so no two cells disagree about what a
-  dot means.
+  dot means. A cell is **only its marks** — no per-cell number, which would
+  cost a row of vertical space in every cell to print two characters in a
+  corner; the exact count is one hover/tap away in the readout under the map,
+  and the cell heights already compare across the grid.
   `positionGrid.js` folds the backend's **raw** `byPosition` pairs
   (`"<hints>-<mistakes>"` → guess-count split) into the 3×3 grid and buckets
   both axes at `0 / 1 / 2+`. Those bucket edges are a presentation choice and
