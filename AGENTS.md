@@ -82,19 +82,25 @@ Pitfalls that make this silently lie:
   read). The read omits `target` for a live day, which the summary doesn't need
   (it already knows the card).
 - **Endgame "You vs. the world"** (`YouVsWorld.svelte`, shaped by the pure
-  `game/worldStats.js`): three strips — solve length (wins plus an explicit
-  `Out` segment), hints used and mistakes — with the player's bucket
-  highlighted. `worldPhase()` gates the presentation: no aggregates render
-  nothing; one player renders "First to finish today" with the result chips
-  and no comparison; fewer than `WORLD_FULL_AT` (20) players show the strips
-  but use raw counts; only a full sample uses percentages. A highlighted bucket with
-  zero players marks the result as not yet in the cached aggregate (the 60 s
-  `GET /api/stats` cache can predate the write) and is not highlighted.
-  `byMistakes.unknown` is excluded from the mistake denominator and noted
-  separately; a partial `byHints` sample uses its own bucket sum and is noted
-  too. The block replaces the old hint-only histogram; `byGuesses` is
-  still the solve-length source and `histogramRows()` still covers legacy
-  7–10-guess buckets.
+  `game/positionGrid.js` and `game/worldStats.js`): one **position map** — hints
+  used across, mistakes up the left margin, and the solve-length split drawn
+  inside each cell (one column per guess count plus `out`). Your cell gets a
+  dashed accent edge, your own solve sits as a dark dot on its column, and
+  tapping a cell moves the readout to it. Marks are stacked dots until they
+  crowd, then one bar per column; both are drawn from the same count, so the
+  switch never changes the reading.
+  `positionGrid.js` folds the backend's **raw** `byPosition` pairs
+  (`"<hints>-<mistakes>"` → guess-count split) into the 3×3 grid and buckets
+  both axes at `0 / 1 / 2+`. Those bucket edges are a presentation choice and
+  live only there: the backend stores raw pairs, so retuning them needs no
+  migration. `worldPhase()` still gates the presentation: no aggregates render
+  nothing; one player renders "First to finish today" with the result chips and
+  no comparison; fewer than `WORLD_FULL_AT` (20) players show the map under an
+  "Early day" line. A player whose cell is empty (the 60 s `GET /api/stats`
+  cache can predate the write) gets a note rather than a highlight. The header
+  count is the map's own total, so the number and the dots always agree;
+  abandoned games have no solve length and stay off the map. The three strips
+  (`worldRows()`, `histogramRows()`) are gone with it.
 - The backend owns selection (FNV-1a over the UTC date key, `A-`-filtered name
   list, attempt-seeded rerolls, vintage-legal + non-reprint). `dailySeed.js`
   keeps `utcDateKey` plus the pure hash/index reference covered by tests; the

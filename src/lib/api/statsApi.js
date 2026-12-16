@@ -33,12 +33,16 @@ export async function getDeviceId() {
 
 /**
  * Report a concluded daily game. Resolves to the day's aggregates
- * (`{ date, won, lost, abandoned, byGuesses, byMistakes, byHints }`) or null
- * when the sink is unavailable. Never throws.
+ * (`{ date, won, lost, abandoned, byGuesses, byMistakes, byHints, byPosition }`)
+ * or null when the sink is unavailable. Never throws.
  *
- * `mistakes` is the number of guesses that contradicted an earlier clue; the
- * backend buckets it into the endgame distributions. Old clients omit it, and
- * the backend counts those reports as unknown rather than clean.
+ * `mistakes` is the number of guesses that contradicted an earlier clue and is
+ * required: the backend rejects a report without it (400) rather than counting
+ * it as a clean solve, so an outdated client simply doesn't report.
+ *
+ * `byPosition` is the endgame map's source: raw `"<hints>-<mistakes>"` pairs,
+ * each holding the guess-count split. The display buckets live in
+ * `game/positionGrid.js`.
  *
  * The response never carries the card name (backend spec §4.5): the stats
  * surface is unauthenticated, so neither this nor `fetchDailyStats` returns a

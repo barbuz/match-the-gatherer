@@ -169,9 +169,44 @@ function emptyStats(date) {
     lost: 0,
     abandoned: 0,
     byGuesses,
-    byMistakes: { '0': 0, '1': 0, '2': 0, '3+': 0, unknown: 0 },
+    byMistakes: { '0': 0, '1': 0, '2': 0, '3+': 0 },
     byHints: { '0': 0, '1': 0, '2+': 0 },
+    byPosition: {},
   };
+}
+
+/**
+ * Raw (hints, mistakes) shares for the seeded crowd, so the endgame map has a
+ * shape to draw. The Worker stores raw pairs; the client buckets them.
+ */
+const POSITION_WEIGHTS = [
+  [0, 0, 0.52],
+  [1, 0, 0.18],
+  [2, 0, 0.04],
+  [0, 1, 0.14],
+  [1, 1, 0.07],
+  [2, 1, 0.02],
+  [0, 2, 0.02],
+  [1, 2, 0.01],
+];
+
+function seedPositions(s) {
+  s.byPosition = {};
+  const add = (hints, mistakes, column, value) => {
+    const key = `${hints}-${mistakes}`;
+    const split = (s.byPosition[key] ??= {});
+    split[column] = (split[column] ?? 0) + value;
+  };
+  for (let n = 1; n <= GAME_MAX_GUESSES; n++) {
+    const cell = s.byGuesses[String(n)];
+    const total = cell.plain + cell.hint;
+    for (const [hints, mistakes, share] of POSITION_WEIGHTS) {
+      add(hints, mistakes, String(n), Math.round(total * share));
+    }
+  }
+  for (const [hints, mistakes, share] of POSITION_WEIGHTS) {
+    add(hints, mistakes, 'out', Math.round(s.lost * share));
+  }
 }
 
 const mistakeBucket = (n) => (n <= 0 ? '0' : n === 1 ? '1' : n === 2 ? '2' : '3+');
@@ -188,8 +223,9 @@ function statsFor(date) {
       s.won = 4;
       s.lost = 1;
       s.byGuesses['3'] = { plain: 4, hint: 0, plainMistakes: 1, hintMistakes: 0 };
-      s.byMistakes = { '0': 3, '1': 2, '2': 0, '3+': 0, unknown: 0 };
+      s.byMistakes = { '0': 3, '1': 2, '2': 0, '3+': 0 };
       s.byHints = { '0': 4, '1': 1, '2+': 0 };
+      s.byPosition = { '0-0': { '3': 3 }, '1-1': { '4': 1 }, '0-2': { out: 1 } };
       statsByDay.set(date, s);
       return s;
     }
@@ -211,8 +247,9 @@ function statsFor(date) {
         hintMistakes: Math.round(hint * 0.25),
       };
     }
-    s.byMistakes = { '0': 380, '1': 100, '2': 40, '3+': 11, unknown: 0 };
+    s.byMistakes = { '0': 380, '1': 100, '2': 40, '3+': 11 };
     s.byHints = { '0': 350, '1': 120, '2+': 61 };
+    seedPositions(s);
     statsByDay.set(date, s);
   }
   return statsByDay.get(date);
@@ -400,6 +437,11 @@ const server = http.createServer(async (req, res) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date ?? '') || !['won', 'lost', 'abandoned'].includes(outcome)) {
       return sendJson(res, 400, { error: 'invalid record' });
     }
+    // The Worker requires `mistakes`; mirror that so the mock can't accept a
+    // payload production would reject.
+    if (!Number.isInteger(mistakes)) {
+      return sendJson(res, 400, { error: 'mistakes is required' });
+    }
     const key = `${date}:${deviceId}`;
     if (!seenDevices.has(key)) {
       seenDevices.add(key);
@@ -418,8 +460,12 @@ const server = http.createServer(async (req, res) => {
         }
       } else if (outcome === 'lost') s.lost += 1;
       else s.abandoned += 1;
-      s.byMistakes[mistakes == null ? 'unknown' : mistakeBucket(mistakes)] += 1;
+      s.byMistakes[mistakeBucket(mistakes)] += 1;
       s.byHints[hintBucket(hintsUsed)] += 1;
+      // Raw pair, exactly as the Worker stores it (§4.2).
+      const split = (s.byPosition[`${hintsUsed}-${mistakes}`] ??= {});
+      const column = outcome === 'won' ? String(guesses) : 'out';
+      split[column] = (split[column] ?? 0) + 1;
     }
     // No `target`, ever (§4.5).
     return sendJson(res, 200, statsFor(date));
