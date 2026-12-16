@@ -33,7 +33,7 @@ export async function getDeviceId() {
 
 /**
  * Report a concluded daily game. Resolves to the day's aggregates
- * (`{ date, won, lost, abandoned, byGuesses, byMistakes, byHints, byPosition }`)
+ * (`{ date, won, lost, abandoned, byPosition }`)
  * or null when the sink is unavailable. Never throws.
  *
  * `mistakes` is the number of guesses that contradicted an earlier clue and is

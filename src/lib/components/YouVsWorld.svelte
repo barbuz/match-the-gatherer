@@ -18,7 +18,7 @@
     positionOf,
   } from '../game/positionGrid.js';
 
-  export let stats = null; // { won, lost, abandoned, byGuesses, byMistakes, byHints, byPosition }
+  export let stats = null; // { won, lost, abandoned, byPosition }
   export let outcome = 'lost'; // 'won' | 'lost'
   export let guesses = 0;
   export let hintsUsed = 0;

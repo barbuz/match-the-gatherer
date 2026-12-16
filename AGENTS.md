@@ -67,7 +67,7 @@ Pitfalls that make this silently lie:
   and the response's day aggregates render via `YouVsWorld.svelte`. `mistakes`
   is `countMistakes(guesses, targetCard, baseHints)`, so `createGame()` takes
   the daily reveal's `baseHints` (a first guess that lacks the revealed word is
-  a mistake). The backend buckets it into `byMistakes`/`byHints`; a report that
+  a mistake). The backend stores it raw and buckets it into the map's cells; a report that
   omits `mistakes` is counted as `unknown`, never as clean. **Deploy the
   backend before the frontend**: the old backend rejects unknown fields, so a
   new client's `mistakes` field would 400 until it is live. A random

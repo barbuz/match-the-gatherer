@@ -212,6 +212,15 @@ function seedPositions(s) {
 const mistakeBucket = (n) => (n <= 0 ? '0' : n === 1 ? '1' : n === 2 ? '2' : '3+');
 const hintBucket = (n) => (n <= 0 ? '0' : n === 1 ? '1' : '2+');
 
+/** The Worker's `toPublicStats` shape: totals and the map, no marginals. */
+const publicStats = (s) => ({
+  date: s.date,
+  won: s.won,
+  lost: s.lost,
+  abandoned: s.abandoned,
+  byPosition: s.byPosition,
+});
+
 function statsFor(date) {
   if (!statsByDay.has(date)) {
     const s = emptyStats(date);
@@ -481,11 +490,11 @@ const server = http.createServer(async (req, res) => {
       split[column] = (split[column] ?? 0) + 1;
     }
     // No `target`, ever (§4.5).
-    return sendJson(res, 200, statsFor(date));
+    return sendJson(res, 200, publicStats(statsFor(date)));
   }
 
   const statsDay = /^\/api\/stats\/(\d{4}-\d{2}-\d{2})$/.exec(url.pathname);
-  if (statsDay) return sendJson(res, 200, statsFor(statsDay[1]));
+  if (statsDay) return sendJson(res, 200, publicStats(statsFor(statsDay[1])));
 
   if (url.pathname.startsWith('/api/')) return sendJson(res, 404, { error: 'not found' });
 
