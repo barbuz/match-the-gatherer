@@ -32,13 +32,6 @@ const argOf = (flag, fallback) => {
 const PORT = Number(argOf('--port', process.env.PORT ?? 12000));
 const DIST = path.resolve(argOf('--dist', 'dist'));
 const CARD_CACHE = path.resolve('.mock-cards');
-/** The real game's guess limit (`MAX_GUESSES` in `gameState.js`). Seeding only
- *  these buckets keeps the mock crowd looking like a real day's. */
-const GAME_MAX_GUESSES = 6;
-/** Buckets the real backend aggregates (backend `stats.ts`). It outlives the
- *  game's limit so wins from a day played under an older limit stay visible. */
-const STATS_BUCKETS = 10;
-
 /** Cards offered on the control page, chosen to exercise different clues. */
 const SCENARIOS = [
   { id: 'kithkin', label: 'Kithkin Healer', why: 'one subtype of several', name: 'Kithkin Healer' },
@@ -159,23 +152,60 @@ const statsByDay = new Map();
 const seenDevices = new Set();
 
 function emptyStats(date) {
-  const byGuesses = {};
-  for (let n = 1; n <= STATS_BUCKETS; n++) {
-    byGuesses[String(n)] = { plain: 0, hint: 0, plainMistakes: 0, hintMistakes: 0 };
-  }
-  return {
-    date,
-    won: 0,
-    lost: 0,
-    abandoned: 0,
-    byGuesses,
-    byMistakes: { '0': 0, '1': 0, '2': 0, '3+': 0, unknown: 0 },
-    byHints: { '0': 0, '1': 0, '2+': 0 },
-  };
+  return { date, won: 0, lost: 0, abandoned: 0, byPosition: {} };
 }
 
-const mistakeBucket = (n) => (n <= 0 ? '0' : n === 1 ? '1' : n === 2 ? '2' : '3+');
-const hintBucket = (n) => (n <= 0 ? '0' : n === 1 ? '1' : '2+');
+/**
+ * Raw (hints, mistakes) shares for the seeded crowd, so the endgame map has a
+ * shape to draw. The Worker stores raw pairs; the client buckets them.
+ */
+const POSITION_WEIGHTS = [
+  [0, 0, 0.52],
+  [1, 0, 0.18],
+  [2, 0, 0.04],
+  [0, 1, 0.14],
+  [1, 1, 0.07],
+  [2, 1, 0.02],
+  [0, 2, 0.02],
+  [1, 2, 0.01],
+];
+
+/** Wins per solve length for the seeded crowd. */
+const SEED_WINS = { 1: 12, 2: 48, 3: 96, 4: 118, 5: 89, 6: 49 };
+
+/** Add `value` players to one column of a map cell. */
+function addToCell(byPosition, hints, mistakes, column, value) {
+  const split = (byPosition[`${hints}-${mistakes}`] ??= {});
+  split[column] = (split[column] ?? 0) + value;
+}
+
+/**
+ * Spread `count` players over the shares, parking the rounding remainder in the
+ * biggest cell so a column always adds back up to `count` — a real day's map
+ * total is `won + lost`, and the summary header reads that total.
+ */
+function spread(byPosition, column, count) {
+  const values = POSITION_WEIGHTS.map(([, , share]) => Math.round(count * share));
+  values[0] += count - values.reduce((a, b) => a + b, 0);
+  POSITION_WEIGHTS.forEach(([hints, mistakes], i) => {
+    if (values[i] > 0) addToCell(byPosition, hints, mistakes, column, values[i]);
+  });
+}
+
+/** Wins into their column, losses into `out`. */
+function seedPositions(byPosition, lost) {
+  for (const [n, total] of Object.entries(SEED_WINS)) spread(byPosition, n, total);
+  spread(byPosition, 'out', lost);
+}
+
+/** The Worker's `toPublicStats` shape: the day's totals and the map. */
+const publicStats = (s) => ({
+  date: s.date,
+  won: s.won,
+  lost: s.lost,
+  abandoned: s.abandoned,
+  byPosition: s.byPosition,
+});
 
 function statsFor(date) {
   if (!statsByDay.has(date)) {
@@ -184,35 +214,27 @@ function statsFor(date) {
       statsByDay.set(date, s);
       return s;
     }
+    if (SEED === 'band') {
+      // The busiest column sits just under the dots->bars switch, so the
+      // overlap is visible instead of implied.
+      s.won = 18;
+      s.lost = 3;
+      s.byPosition = { '0-0': { '6': 15 }, '1-1': { '4': 3 }, '2-2': { out: 3 } };
+      statsByDay.set(date, s);
+      return s;
+    }
     if (SEED === 'small') {
       s.won = 4;
       s.lost = 1;
-      s.byGuesses['3'] = { plain: 4, hint: 0, plainMistakes: 1, hintMistakes: 0 };
-      s.byMistakes = { '0': 3, '1': 2, '2': 0, '3+': 0, unknown: 0 };
-      s.byHints = { '0': 4, '1': 1, '2+': 0 };
+      s.byPosition = { '0-0': { '3': 3 }, '1-1': { '4': 1 }, '0-2': { out: 1 } };
       statsByDay.set(date, s);
       return s;
     }
     // Seed with a plausible crowd so the summary isn't an empty skeleton.
-    s.won = 412;
+    s.won = Object.values(SEED_WINS).reduce((a, b) => a + b, 0);
     s.lost = 96;
     s.abandoned = 23;
-    // Indexed by guess count; only the real game's limit gets seeded wins, so
-    // the buckets above it stay empty (as they would on a real day).
-    const spread = [0, 12, 48, 96, 118, 89, 49];
-    for (let n = 1; n <= GAME_MAX_GUESSES; n++) {
-      const total = spread[n] ?? 0;
-      const hint = Math.round(total * 0.3);
-      const plain = total - hint;
-      s.byGuesses[String(n)] = {
-        plain,
-        hint,
-        plainMistakes: Math.round(plain * 0.25),
-        hintMistakes: Math.round(hint * 0.25),
-      };
-    }
-    s.byMistakes = { '0': 380, '1': 100, '2': 40, '3+': 11, unknown: 0 };
-    s.byHints = { '0': 350, '1': 120, '2+': 61 };
+    seedPositions(s.byPosition, s.lost);
     statsByDay.set(date, s);
   }
   return statsByDay.get(date);
@@ -400,33 +422,30 @@ const server = http.createServer(async (req, res) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date ?? '') || !['won', 'lost', 'abandoned'].includes(outcome)) {
       return sendJson(res, 400, { error: 'invalid record' });
     }
+    // The Worker requires `mistakes`; mirror that so the mock can't accept a
+    // payload production would reject.
+    if (!Number.isInteger(mistakes)) {
+      return sendJson(res, 400, { error: 'mistakes is required' });
+    }
     const key = `${date}:${deviceId}`;
     if (!seenDevices.has(key)) {
       seenDevices.add(key);
       const s = statsFor(date);
-      if (outcome === 'won') {
-        s.won += 1;
-        const slot =
-          s.byGuesses[String(guesses)] ??
-          (s.byGuesses[String(guesses)] = { plain: 0, hint: 0, plainMistakes: 0, hintMistakes: 0 });
-        if (hintsUsed > 0) {
-          slot.hint += 1;
-          if (mistakes > 0) slot.hintMistakes += 1;
-        } else {
-          slot.plain += 1;
-          if (mistakes > 0) slot.plainMistakes += 1;
-        }
-      } else if (outcome === 'lost') s.lost += 1;
+      if (outcome === 'won') s.won += 1;
+      else if (outcome === 'lost') s.lost += 1;
       else s.abandoned += 1;
-      s.byMistakes[mistakes == null ? 'unknown' : mistakeBucket(mistakes)] += 1;
-      s.byHints[hintBucket(hintsUsed)] += 1;
+      // Raw pair, exactly as the Worker stores it (§4.2). An abandoned game has
+      // no solve length, so it stays off the map.
+      if (outcome !== 'abandoned') {
+        addToCell(s.byPosition, hintsUsed, mistakes, outcome === 'won' ? String(guesses) : 'out', 1);
+      }
     }
     // No `target`, ever (§4.5).
-    return sendJson(res, 200, statsFor(date));
+    return sendJson(res, 200, publicStats(statsFor(date)));
   }
 
   const statsDay = /^\/api\/stats\/(\d{4}-\d{2}-\d{2})$/.exec(url.pathname);
-  if (statsDay) return sendJson(res, 200, statsFor(statsDay[1]));
+  if (statsDay) return sendJson(res, 200, publicStats(statsFor(statsDay[1])));
 
   if (url.pathname.startsWith('/api/')) return sendJson(res, 404, { error: 'not found' });
 

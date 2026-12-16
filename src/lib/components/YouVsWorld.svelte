@@ -2,26 +2,48 @@
   /**
    * Endgame "You vs. the world" block (backend spec §4.1).
    *
-   * Shows the player's solve length, hint usage and mistake count against the
-   * day's distributions. The edge states live in `worldStats.js`: no data
-   * renders nothing, a one-player day shows the result without a comparison,
-   * and a small sample uses raw counts instead of percentages.
+   * Places the player in the day's crowd: hints used on one axis, mistakes on
+   * the other, with the solve-length split drawn inside each cell. The edge
+   * states live in `worldStats.js` (no data / first player / small sample) and
+   * the folding plus the copy live in `positionGrid.js`.
    */
-  import { worldPhase, worldRows, worldSelf } from '../game/worldStats.js';
+  import { worldPhase, worldSelf } from '../game/worldStats.js';
+  import {
+    MARK_DOT,
+    MARK_HEIGHT,
+    POSITION_OUT,
+    gridFromPositions,
+    markMode,
+    outcomeSentence,
+    positionOf,
+  } from '../game/positionGrid.js';
 
-  export let stats = null; // { won, lost, abandoned, byGuesses, byMistakes, byHints }
+  export let stats = null; // { won, lost, abandoned, byPosition }
   export let outcome = 'lost'; // 'won' | 'lost'
   export let guesses = 0;
   export let hintsUsed = 0;
   export let mistakes = 0;
 
+  const cellKey = (cell) => `${cell.hi}-${cell.mi}`;
+
+  let picked = null; // cell key the player tapped; your own cell until then
+
   $: phase = worldPhase(stats);
-  $: view = worldRows({ stats, outcome, guesses, hintsUsed, mistakes });
+  $: grid = gridFromPositions(stats?.byPosition);
+  $: you = positionOf({ outcome, guesses, hintsUsed, mistakes });
+  $: youKey = `${you.hi}-${you.mi}`;
+  $: selectedKey = picked ?? youKey;
+  $: selected = grid.cells.find((cell) => cellKey(cell) === selectedKey) ?? null;
+  $: marks = markMode(grid.maxColumn);
+  $: pitch = marks.pitch;
+  $: barMode = marks.barMode;
   $: self = worldSelf({ outcome, guesses, hintsUsed, mistakes });
   $: guessChip =
     self.guesses === 'Out'
       ? 'Out of guesses'
       : `${self.guesses} ${self.guesses === '1' ? 'guess' : 'guesses'}`;
+  $: youCell = grid.cells.find((cell) => cellKey(cell) === youKey) ?? null;
+  $: youMissing = grid.total > 0 && (youCell?.total ?? 0) === 0;
 </script>
 
 {#if phase === 'first'}
@@ -39,58 +61,106 @@
         {self.mistakes === '1' ? 'mistake' : 'mistakes'}</span>
     </div>
   </section>
-{:else if phase !== 'none' && view.rows.length > 0}
-  <section class="world" aria-labelledby="world-title">
+{:else if phase !== 'none' && grid.total > 0}
+  <section
+    class="world"
+    aria-labelledby="world-title"
+    style={`--mark-h:${MARK_HEIGHT}px;--mark-dot:${MARK_DOT}px`}
+  >
     <div class="world__head">
       <h3 id="world-title">You vs. the world</h3>
-      <span class="world__total">{view.total} players</span>
+      <span class="world__total">{grid.total} {grid.total === 1 ? 'player' : 'players'}</span>
     </div>
     {#if phase === 'early'}
-      <p class="world__early">Early day · {view.total} players so far.</p>
+      <p class="world__early">Early day · {grid.total} players so far.</p>
     {/if}
 
-    <div class="world__rows">
-      {#each view.rows as row (row.key)}
-        <div class="vs-row" class:vs-row--warn={row.key === 'mistakes'}>
-          <div class="vs-row__head">
-            <span>{row.title}</span>
-            <span class="vs-row__you">You: {row.you}</span>
-          </div>
-          <div
-            class="vs-track"
-            role="img"
-            aria-label={`${row.title}: ${phase === 'full' ? row.caption.pct : row.caption.raw} You: ${row.you}`}
+    <div class="map">
+      <span class="axis axis--hints">hints</span>
+      <span class="axis axis--mistakes">mistakes</span>
+      {#each grid.rows[0] as cell, hi}
+        <span class="axis axis--top" style={`grid-row:2;grid-column:${hi + 3}`}>{cell.hLabel}</span>
+      {/each}
+      {#each grid.rows as row, mi}
+        <span class="axis axis--left" style={`grid-row:${mi + 3};grid-column:2`}>{row[0].mLabel}</span>
+        {#each row as cell, hi}
+          <button
+            type="button"
+            class="cell"
+            class:cell--you={cellKey(cell) === youKey}
+            class:cell--sel={cellKey(cell) === selectedKey}
+            class:cell--zero={cell.total === 0}
+            style={`grid-row:${mi + 3};grid-column:${hi + 3}`}
+            aria-pressed={cellKey(cell) === selectedKey}
+            aria-label={`${cell.hLabel} hints, ${cell.mLabel} mistakes: ${cell.total} ${
+              cell.total === 1 ? 'player' : 'players'
+            }`}
+            on:mouseenter={() => (picked = cellKey(cell))}
+            on:click={() => (picked = cellKey(cell))}
           >
-            {#each row.segments as segment, i}
-              <span
-                class="vs-seg"
-                class:vs-seg--you={i === row.highlight && !row.missing}
-                style={`width: ${row.segmentTotal > 0 ? (segment.value / row.segmentTotal) * 100 : 0}%`}
-                title={`${segment.label}: ${segment.value}`}
-              >{segment.label}</span>
-            {/each}
-          </div>
-          <p class="vs-row__caption">
-            {phase === 'full' ? row.caption.pct : row.caption.raw}
-          </p>
-        </div>
+            <span class="unit">
+              {#each cell.columns as column}
+                <span class="unit__col">
+                  {#if column.value > 0}
+                    {#if barMode}
+                      <span
+                        class="unit__bar"
+                        class:unit__bar--out={column.key === POSITION_OUT}
+                        style={`height:${(column.value - 1) * pitch + MARK_DOT}px`}
+                      ></span>
+                    {:else}
+                      {#each Array(column.value) as _, i}
+                        <span
+                          class="dot"
+                          class:dot--out={column.key === POSITION_OUT}
+                          style={`bottom:${i * pitch}px`}
+                        ></span>
+                      {/each}
+                    {/if}
+                  {/if}
+                  {#if cellKey(cell) === youKey && column.key === you.column}
+                    <span
+                      class="dot dot--me"
+                      style={`bottom:${column.value > 0 ? (column.value - 1) * pitch : 0}px`}
+                    ></span>
+                  {/if}
+                </span>
+              {/each}
+            </span>
+          </button>
+        {/each}
       {/each}
     </div>
 
-    {#if view.partialHints}
-      <p class="world__note">
-        Hint stats cover {view.hintTotal} of {view.total} players.
-      </p>
-    {/if}
-    {#if view.unknownMistakes > 0}
-      <p class="world__note">
-        {view.unknownMistakes}
-        {view.unknownMistakes === 1 ? 'result has' : 'results have'} no mistake data.
-      </p>
-    {/if}
-    {#if view.missingSelf}
+    <p class="map-readout" aria-live="polite">
+      {#if selected}
+        <span>
+          {#if selectedKey === youKey}<b>Your cell</b> · {/if}{selected.hLabel}
+          {selected.hLabel === '1' ? 'hint' : 'hints'}, {selected.mLabel}
+          {selected.mLabel === '1' ? 'mistake' : 'mistakes'} · <b>{selected.total}</b>
+          {selected.total === 1 ? 'player' : 'players'}
+        </span>
+        {#if outcomeSentence(selected)}<span>{outcomeSentence(selected)}</span>{/if}
+      {/if}
+    </p>
+
+    <p class="map-key">
+      <span><i class="dot"></i>other players</span>
+      <span><i class="dot dot--me"></i>you</span>
+      <span><i class="unit__bar unit__bar--out"></i>out of guesses</span>
+    </p>
+
+    {#if youMissing}
       <p class="world__note">Your result isn't in today's totals yet.</p>
     {/if}
+  </section>
+{:else if phase !== 'none'}
+  <section class="world" aria-labelledby="world-title">
+    <div class="world__head">
+      <h3 id="world-title">You vs. the world</h3>
+      <span class="world__total">—</span>
+    </div>
+    <p class="world__note">Today's map isn't available yet.</p>
   </section>
 {/if}
 
@@ -156,67 +226,154 @@
     border-color: var(--warn-fg);
     color: var(--warn-fg);
   }
-  .world__rows {
+
+  /* The map: hints across, mistakes up the left margin. */
+  .map {
     display: grid;
-    gap: 0.75rem;
-    margin-top: 0.8rem;
+    gap: 2px;
+    margin-top: 0.7rem;
+    grid-template-columns: 0.8rem 1.15rem repeat(3, 1fr);
+    grid-template-rows: 0.8rem 0.9rem repeat(3, auto);
   }
-  .vs-row__head {
+  .axis {
     display: flex;
-    justify-content: space-between;
-    gap: 0.75rem;
+    align-items: center;
     color: var(--muted);
     font-family: var(--font-mono);
-    font-size: 0.7rem;
+    font-size: 0.54rem;
+  }
+  .axis--top {
+    justify-content: center;
     font-variant-numeric: tabular-nums;
   }
-  .vs-row__you {
+  .axis--left {
+    justify-content: flex-end;
+    padding-right: 0.2rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .axis--hints {
+    grid-column: 3 / span 3;
+    grid-row: 1;
+    justify-content: center;
+    font-size: 0.5rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .axis--mistakes {
+    grid-column: 1;
+    grid-row: 3 / span 3;
+    justify-content: center;
+    font-size: 0.5rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+  }
+  .cell {
+    display: block;
+    padding: 0.2rem 0.22rem;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: var(--surface-2);
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  /* Your cell: a dashed accent edge. The tapped cell: a solid ring. */
+  .cell--you {
+    border-color: var(--accent);
+    border-style: dashed;
+  }
+  .cell--sel {
+    border-color: var(--accent);
+    border-style: solid;
+    box-shadow: 0 0 0 2px var(--accent-soft);
+  }
+  .cell--zero {
+    opacity: 0.7;
+  }
+  .unit {
+    display: flex;
+    width: 100%;
+    align-items: flex-end;
+    gap: 1px;
+    height: var(--mark-h);
+    border-bottom: 1px solid var(--line);
+  }
+  .unit__col {
+    position: relative;
+    flex: 1;
+    height: 100%;
+    border-radius: 1px;
+    background: color-mix(in srgb, var(--fg) 6%, transparent);
+  }
+  .unit__bar {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    width: var(--mark-dot);
+    border-radius: 999px;
+    background: var(--accent);
+    transform: translateX(-50%);
+  }
+  .unit__bar--out {
+    background: var(--bad-fg);
+  }
+  .dot {
+    display: inline-block;
+    width: var(--mark-dot);
+    height: var(--mark-dot);
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .unit__col .dot {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .dot--out {
+    background: var(--bad-fg);
+  }
+  .dot--me {
+    z-index: 2;
+    background: var(--fg);
+  }
+
+  .map-readout {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-height: 1.9em;
+    margin: 0.55rem 0 0;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    line-height: 1.45;
+  }
+  .map-readout b {
     color: var(--fg);
     font-weight: 600;
   }
-  .vs-track {
+  .map-key {
     display: flex;
-    height: 1.05rem;
-    margin-top: 0.2rem;
-    border-radius: var(--radius-sm);
-    overflow: hidden;
-    background: var(--surface-2);
-  }
-  .vs-seg {
-    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    justify-content: center;
-    min-width: 0;
-    overflow: hidden;
-    background: var(--accent-soft);
+    gap: 0.2rem 0.8rem;
+    margin: 0.5rem 0 0;
     color: var(--muted);
     font-family: var(--font-mono);
-    font-size: 0.6rem;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
+    font-size: 0.58rem;
   }
-  .vs-seg + .vs-seg {
-    border-left: 1px solid var(--surface);
+  .map-key span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.28rem;
   }
-  .vs-seg--you {
-    background: var(--accent);
-    color: var(--accent-ink);
-    font-weight: 700;
-  }
-  .vs-row--warn .vs-seg {
-    background: color-mix(in srgb, var(--warn-fg) 16%, var(--surface-2));
-  }
-  .vs-row--warn .vs-seg--you {
-    background: var(--warn-fg);
-    color: var(--surface);
-  }
-  .vs-row__caption {
-    margin: 0.2rem 0 0;
-    color: var(--muted);
-    font-size: 0.72rem;
-  }
-  .world__note {
-    margin-top: 0.45rem;
-    font-style: italic;
+  .map-key .unit__bar {
+    position: static;
+    width: var(--mark-dot);
+    height: calc(var(--mark-dot) * 2);
+    transform: none;
   }
 </style>

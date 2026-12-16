@@ -67,7 +67,7 @@ Pitfalls that make this silently lie:
   and the response's day aggregates render via `YouVsWorld.svelte`. `mistakes`
   is `countMistakes(guesses, targetCard, baseHints)`, so `createGame()` takes
   the daily reveal's `baseHints` (a first guess that lacks the revealed word is
-  a mistake). The backend buckets it into `byMistakes`/`byHints`; a report that
+  a mistake). The backend stores it raw and buckets it into the map's cells; a report that
   omits `mistakes` is counted as `unknown`, never as clean. **Deploy the
   backend before the frontend**: the old backend rejects unknown fields, so a
   new client's `mistakes` field would 400 until it is live. A random
@@ -82,19 +82,46 @@ Pitfalls that make this silently lie:
   read). The read omits `target` for a live day, which the summary doesn't need
   (it already knows the card).
 - **Endgame "You vs. the world"** (`YouVsWorld.svelte`, shaped by the pure
-  `game/worldStats.js`): three strips — solve length (wins plus an explicit
-  `Out` segment), hints used and mistakes — with the player's bucket
-  highlighted. `worldPhase()` gates the presentation: no aggregates render
-  nothing; one player renders "First to finish today" with the result chips
-  and no comparison; fewer than `WORLD_FULL_AT` (20) players show the strips
-  but use raw counts; only a full sample uses percentages. A highlighted bucket with
-  zero players marks the result as not yet in the cached aggregate (the 60 s
-  `GET /api/stats` cache can predate the write) and is not highlighted.
-  `byMistakes.unknown` is excluded from the mistake denominator and noted
-  separately; a partial `byHints` sample uses its own bucket sum and is noted
-  too. The block replaces the old hint-only histogram; `byGuesses` is
-  still the solve-length source and `histogramRows()` still covers legacy
-  7–10-guess buckets.
+  `game/positionGrid.js` and `game/worldStats.js`): one **position map** — hints
+  used across, mistakes up the left margin, and the solve-length split drawn
+  inside each cell (one column per guess count plus `out`). Your cell gets a
+  dashed accent edge, your own solve sits as a dark dot on its column, and
+  tapping a cell moves the readout to it. A column is a stack of **dots that
+  keep their size**: as it fills, `markMode()` shrinks the pitch, the dots
+  overlap more and more, and the column fuses into a solid run. The bar is not
+  a second encoding — it is that fused run, with rounded ends matching the dot
+  radius, so the silhouette is unchanged across the switch and the column just
+  stops resolving into separate dots. `MARK_ADVANCE` (2 px) is the fusion
+  point — 21 players in the busiest column with the current 44 px mark area and
+  6 px dots, a count the tests derive rather than hardcode so retuning the
+  geometry can't leave a stale threshold behind; switching earlier would drop
+  dots that are still countable. Count and height are identical either way, and the
+  threshold is global (`grid.maxColumn`) so no two cells disagree about what a
+  dot means. A cell is **only its marks** — no per-cell number, which would
+  cost a row of vertical space in every cell to print two characters in a
+  corner; the exact count is one hover/tap away in the readout under the map,
+  and the cell heights already compare across the grid.
+  `positionGrid.js` folds the backend's **raw** `byPosition` pairs
+  (`"<hints>-<mistakes>"` → guess-count split) into the 3×3 grid and buckets
+  both axes at `0 / 1 / 2+`. Those bucket edges are a presentation choice and
+  live only there: the backend stores raw pairs, so retuning them needs no
+  migration. `worldPhase()` still gates the presentation: no aggregates render
+  nothing; one player renders "First to finish today" with the result chips and
+  no comparison; fewer than `WORLD_FULL_AT` (20) players show the map under an
+  "Early day" line. The header count is the map's own total, so the label and
+  the marks always agree; abandoned games have no solve length and stay off the
+  map.
+  - **Your own result is always in the numbers.** The backend counts it: both
+    `POST /api/stats` paths re-project the day's rows after the write (and after
+    a dedupe hit), so the response the client stores already includes it. The
+    one hole is the read-only refresh on reload — `GET /api/stats/<date>` is
+    shared-cached for 60 s, so it can return a body from *before* this device's
+    report. `worldStats.js freshestStats()` therefore keeps whichever snapshot
+    has more results (`won + lost + abandoned`): counts only accumulate within
+    a day, so the smaller one is the stale one. That is an either/or choice,
+    never a merge, so it cannot count a player twice. A cell that is still
+    empty for the player (a report that never counted, e.g. a `429`) gets a
+    note rather than a highlight.
 - The backend owns selection (FNV-1a over the UTC date key, `A-`-filtered name
   list, attempt-seeded rerolls, vintage-legal + non-reprint). `dailySeed.js`
   keeps `utcDateKey` plus the pure hash/index reference covered by tests; the
@@ -550,13 +577,15 @@ Pitfalls that make this silently lie:
   `gatherHints`. Candidate policy, banlist and the random-player simulation are
   documented in the backend spec §3.7.
 
-- **Guesses per game: 6** (`MAX_GUESSES` in `lib/game/gameState.js`; the
-  backend clue generator mirrors it). The endgame share
+- **Guesses per game: 6**, and all three copies of that number agree: the
+  client (`MAX_GUESSES` in `lib/game/gameState.js`), the backend
+  (`MAX_GUESSES` in its `src/stats.ts` — the validation bound *and* the set of
+  per-guess buckets, so a looser value there accepts reports the game cannot
+  produce and ships bucket columns the map never renders), and the clue
+  generator (`scripts/clue/selection.ts`). The endgame share
   bar's width is **not** tied to it: a row
   has one square per match level (`scoring.js SHARE_BLOCKS = MATCH_LEVELS = 6`),
-  so the bar encodes closeness rather than the guess budget. The backend
-  buckets wins 1..10 (`won_N_*` columns in D1); 7–10 simply stay zero under a
-  6-guess limit, so no backend change or migration is needed. Tests derive from
+  so the bar encodes closeness rather than the guess budget. Tests derive from
   `MAX_GUESSES`/`SHARE_BLOCKS` rather than hardcoding the number.
 
 - Games persist per UTC day (`mtg:game:${dayKey}`, via `lib/game/gameState.js`).
