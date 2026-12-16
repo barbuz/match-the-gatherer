@@ -578,13 +578,15 @@ Pitfalls that make this silently lie:
   `gatherHints`. Candidate policy, banlist and the random-player simulation are
   documented in the backend spec §3.7.
 
-- **Guesses per game: 6** (`MAX_GUESSES` in `lib/game/gameState.js`; the
-  backend clue generator mirrors it). The endgame share
+- **Guesses per game: 6**, and all three copies of that number agree: the
+  client (`MAX_GUESSES` in `lib/game/gameState.js`), the backend
+  (`MAX_GUESSES` in its `src/stats.ts` — the validation bound *and* the set of
+  per-guess buckets, so a looser value there accepts reports the game cannot
+  produce and ships bucket columns the map never renders), and the clue
+  generator (`scripts/clue/selection.ts`). The endgame share
   bar's width is **not** tied to it: a row
   has one square per match level (`scoring.js SHARE_BLOCKS = MATCH_LEVELS = 6`),
-  so the bar encodes closeness rather than the guess budget. The backend
-  buckets wins 1..10 (`won_N_*` columns in D1); 7–10 simply stay zero under a
-  6-guess limit, so no backend change or migration is needed. Tests derive from
+  so the bar encodes closeness rather than the guess budget. Tests derive from
   `MAX_GUESSES`/`SHARE_BLOCKS` rather than hardcoding the number.
 
 - Games persist per UTC day (`mtg:game:${dayKey}`, via `lib/game/gameState.js`).
