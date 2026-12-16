@@ -121,8 +121,7 @@ Pitfalls that make this silently lie:
     a day, so the smaller one is the stale one. That is an either/or choice,
     never a merge, so it cannot count a player twice. A cell that is still
     empty for the player (a report that never counted, e.g. a `429`) gets a
-    note rather than a highlight. The three strips
-  (`worldRows()`, `histogramRows()`) are gone with it.
+    note rather than a highlight.
 - The backend owns selection (FNV-1a over the UTC date key, `A-`-filtered name
   list, attempt-seeded rerolls, vintage-legal + non-reprint). `dailySeed.js`
   keeps `utcDateKey` plus the pure hash/index reference covered by tests; the

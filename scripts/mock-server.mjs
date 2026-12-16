@@ -212,7 +212,7 @@ function seedPositions(s) {
 const mistakeBucket = (n) => (n <= 0 ? '0' : n === 1 ? '1' : n === 2 ? '2' : '3+');
 const hintBucket = (n) => (n <= 0 ? '0' : n === 1 ? '1' : '2+');
 
-/** The Worker's `toPublicStats` shape: totals and the map, no marginals. */
+/** The Worker's `toPublicStats` shape: the day's totals and the map. */
 const publicStats = (s) => ({
   date: s.date,
   won: s.won,

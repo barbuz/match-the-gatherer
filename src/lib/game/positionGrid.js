@@ -5,9 +5,8 @@
  * mistakes made (rows) — and draws the solve-length split inside each cell.
  * The backend reports the **raw** pairs (`byPosition`, keyed
  * `"<hints>-<mistakes>"`), so the bucket edges live here: `0`, `1`, `2+` on
- * both axes. It is the API's **only** distribution — the old `byHints` /
- * `byMistakes` marginals are gone — so nothing else can disagree with these
- * edges. Retuning them is a change to this file alone.
+ * both axes. It is the API's only distribution, so retuning them is a change
+ * to this file alone.
  *
  * Pure and DOM-free so the folding and the copy are unit-testable.
  */
