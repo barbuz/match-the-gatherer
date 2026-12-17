@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { dbGet, dbSet } from '../src/lib/storage/db.js';
 import { createGame, MAX_GUESSES } from '../src/lib/game/gameState.js';
 import { reportDailyResult, fetchDailyStats } from '../src/lib/api/statsApi.js';
@@ -344,5 +345,134 @@ describe('createGame — daily result reporting', () => {
 
     const lastWrite = dbSet.mock.calls.at(-1)[1];
     expect(lastWrite.communityStats).toEqual({ date: DAY, won: 1 });
+  });
+});
+
+describe('createGame hint mirror (survives a page teardown)', () => {
+  const MIRROR_KEY = 'mtg:hints:v1';
+  let store;
+
+  beforeEach(() => {
+    dbGet.mockReset();
+    dbSet.mockReset();
+    store = {};
+    global.localStorage = {
+      getItem: (k) => (k in store ? store[k] : null),
+      setItem: (k, v) => {
+        store[k] = String(v);
+      },
+    };
+  });
+
+  afterEach(() => {
+    delete global.localStorage;
+  });
+
+  it('writes the marker synchronously, even while the IDB write is stuck', () => {
+    dbSet.mockReturnValue(new Promise(() => {}));
+    const g = dailyGame();
+    g.markHintUsed();
+    expect(JSON.parse(store[MIRROR_KEY])).toEqual({ day: DAY, indices: [0] });
+  });
+
+  it('restores a hint whose IDB write never landed', async () => {
+    dbGet.mockResolvedValue({
+      targetName: TARGET.name,
+      guesses: [GUESS],
+      hintsUsed: [],
+      status: 'playing',
+    });
+    store[MIRROR_KEY] = JSON.stringify({ day: DAY, indices: [1] });
+
+    const g = dailyGame();
+    let s;
+    g.subscribe((v) => (s = v));
+    await g.load();
+    expect(s.hintsUsed).toEqual([1]);
+  });
+
+  it('restores a hint pressed before the first guess when nothing was saved', async () => {
+    dbGet.mockResolvedValue(null);
+    store[MIRROR_KEY] = JSON.stringify({ day: DAY, indices: [0] });
+
+    const g = dailyGame();
+    let s;
+    g.subscribe((v) => (s = v));
+    await g.load();
+    expect(s.loaded).toBe(true);
+    expect(s.hintsUsed).toEqual([0]);
+  });
+
+  it('unions the mirror with the saved markers without duplicating', async () => {
+    dbGet.mockResolvedValue({
+      targetName: TARGET.name,
+      guesses: [GUESS],
+      hintsUsed: [0],
+      status: 'playing',
+    });
+    store[MIRROR_KEY] = JSON.stringify({ day: DAY, indices: [0, 1] });
+
+    const g = dailyGame();
+    let s;
+    g.subscribe((v) => (s = v));
+    await g.load();
+    expect(s.hintsUsed).toEqual([0, 1]);
+  });
+
+  it('ignores a mirror from another day', async () => {
+    dbGet.mockResolvedValue({
+      targetName: TARGET.name,
+      guesses: [GUESS],
+      hintsUsed: [],
+      status: 'playing',
+    });
+    store[MIRROR_KEY] = JSON.stringify({ day: '2026-12-16', indices: [1] });
+
+    const g = dailyGame();
+    let s;
+    g.subscribe((v) => (s = v));
+    await g.load();
+    expect(s.hintsUsed).toEqual([]);
+  });
+
+  it('ignores the mirror when the saved game belongs to another target', async () => {
+    dbGet.mockResolvedValue({
+      targetName: 'Some Other Card',
+      guesses: [GUESS],
+      hintsUsed: [],
+      status: 'playing',
+    });
+    store[MIRROR_KEY] = JSON.stringify({ day: DAY, indices: [1] });
+
+    const g = dailyGame();
+    let s;
+    g.subscribe((v) => (s = v));
+    await g.load();
+    expect(s.hintsUsed).toEqual([]);
+  });
+});
+
+describe('GameBoard hint press wiring', () => {
+  it('records the hint before the page can navigate to Scryfall', () => {
+    const board = readFileSync(
+      new URL('../src/lib/components/GameBoard.svelte', import.meta.url),
+      'utf8',
+    );
+    const handler = board.slice(board.indexOf('function onHintPress'));
+    const body = handler.slice(0, handler.indexOf('}'));
+    expect(body).toContain('markHintUsed');
+    expect(body.indexOf('markHintUsed')).toBeLessThan(body.indexOf('window.open'));
+  });
+
+  it('records nothing when there is no search to open', () => {
+    const board = readFileSync(
+      new URL('../src/lib/components/GameBoard.svelte', import.meta.url),
+      'utf8',
+    );
+    const handler = board.slice(board.indexOf('function onHintPress'));
+    const body = handler.slice(0, handler.indexOf('}'));
+    // A press that opens nothing must not count as a hint used.
+    expect(body).toMatch(/if \(!url\) return;/);
+    expect(body.indexOf('if (!url) return;')).toBeLessThan(body.indexOf('markHintUsed'));
   });
 });

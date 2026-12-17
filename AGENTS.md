@@ -373,6 +373,22 @@ Pitfalls that make this silently lie:
   cannot be taken after the final guess, because the game has concluded and
   `markHintUsed()` returns early on a non-playing status. `hintsUsed` remains a
   set of indices, deduped per upcoming guess.
+  - **The marker is mirrored to localStorage synchronously** (`storage/hintMirror.js`,
+    `mtg:hints:v1`, one `{day, indices}` slot rewritten per day). Pressing Hint
+    is the only action whose very next statement can destroy the document:
+    `window.open(url, '_blank')` is turned into a same-tab navigation in some
+    browsers/PWAs (so Back reloads the app), and the game's IndexedDB `persist`
+    is fire-and-forget, so a transaction that loses that race is aborted
+    silently — the reload then restored a game with no hint, and both the share
+    text and the stats report said 0 hints while every guess survived. The
+    synchronous write makes the marker durable before any navigation, and
+    `load()` unions it with the persisted set (hints are only ever added within
+    a day, and the slot is day-scoped, so the union can't resurrect a stale one;
+    a saved game for a *different* target drops it, since its indices would
+    point at rows that no longer exist). `onHintPress` also marks **before**
+    opening, so the state change cannot be skipped if the environment replaces
+    the page mid-handler, and only when there is a URL to open — a press that
+    opens nothing must not count as a hint the player never saw.
   `buildScryfallQuery()` returns the raw (unencoded) clause string, and
   `buildScryfallSearchUrl()` is just it URL-encoded, so the hint's count and the
   link it opens always search the same set.

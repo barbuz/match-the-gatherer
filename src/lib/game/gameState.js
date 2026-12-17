@@ -1,5 +1,6 @@
 import { writable } from 'svelte/store';
 import { dbGet, dbSet } from '../storage/db.js';
+import { mergeHintIndices, readHintMirror, writeHintMirror } from '../storage/hintMirror.js';
 import { recordDailyResult } from '../storage/statsStore.js';
 import { reportDailyResult, fetchDailyStats } from '../api/statsApi.js';
 import { freshestStats } from './worldStats.js';
@@ -47,18 +48,27 @@ export function createGame({ dayKey, targetName, targetCard, baseHints = [] }) {
     /** Load any persisted in-progress game. Resolves once loading finished. */
     async load() {
       const saved = await dbGet(storageKey);
-      if (saved && saved.targetName === targetName && Array.isArray(saved.guesses)) {
+      const matches = saved && saved.targetName === targetName && Array.isArray(saved.guesses);
+      // The mirror is the only trace of a hint whose IDB write raced a
+      // navigation (see storage/hintMirror.js). It is day-scoped, so it only
+      // applies to the game it belongs to: a saved game for another target
+      // means this day's record was replaced, and its indices would point at
+      // rows that no longer exist.
+      const mirrored = !saved || matches ? readHintMirror(dayKey) : [];
+      if (matches) {
         set({
           targetName,
           guesses: saved.guesses,
-          hintsUsed: Array.isArray(saved.hintsUsed) ? saved.hintsUsed : [],
+          hintsUsed: mergeHintIndices(saved.hintsUsed, mirrored),
           hintCounts: saved.hintCounts ?? {},
           status: saved.status ?? 'playing',
           loaded: true,
           communityStats: saved.communityStats ?? null,
         });
       } else {
-        update((s) => ({ ...s, loaded: true }));
+        // A hint pressed before the first guess can be the only write that
+        // landed, so it still applies to a fresh game.
+        update((s) => ({ ...s, loaded: true, hintsUsed: mergeHintIndices(s.hintsUsed, mirrored) }));
       }
     },
 
@@ -173,13 +183,18 @@ export function createGame({ dayKey, targetName, targetCard, baseHints = [] }) {
      *  hint taken before the first guess is attributed to guess 0 rather than
      *  dropped. The share summary draws the marker on that row, which always
      *  exists because a hint cannot be taken after the final guess (the game
-     *  has concluded, so the status guard above returns early). */
+     *  has concluded, so the status guard above returns early).
+     *
+     *  The marker is mirrored synchronously before the async game persist:
+     *  opening the hint can navigate this page away, and a write that loses
+     *  that race leaves no trace (see `storage/hintMirror.js`). */
     markHintUsed() {
       update((s) => {
         if (s.status !== 'playing') return s;
         const guessIndex = s.guesses.length;
         if (s.hintsUsed.includes(guessIndex)) return s;
         const next = { ...s, hintsUsed: [...s.hintsUsed, guessIndex] };
+        writeHintMirror(dayKey, next.hintsUsed);
         persist(next);
         return next;
       });
