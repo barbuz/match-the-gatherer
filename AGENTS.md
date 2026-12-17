@@ -622,6 +622,12 @@ Pitfalls that make this silently lie:
 - Version string in `src/lib/version.js` is shown in footer AND embedded in the
   service worker — bump on every change. (`package.json` `version` is independent.)
 
+- The footer's "feedback" and the ⓘ dialog's "Tell me" both open
+  `/feedback/?app=match-the-gatherer` after writing a diagnostic log
+  (`src/lib/feedback.js`): build, day, target, status, guesses, hints, streak and
+  the card-list state. The game is reached through `src/lib/game/currentGame.js`,
+  which GameBoard sets, because the footer is the board's sibling under the router.
+
 - vite-plugin-pwa `injectManifest` + `workbox-precaching`; SW code lives in
   `src/service-worker.js` and must reference `self.__WB_MANIFEST`. Navigations are
   served network-first (`mtg:navigation`); the SW answers a `GET_VERSION` message with
