@@ -3,7 +3,6 @@ import {
   freshestStats,
   WORLD_FULL_AT,
   worldPhase,
-  worldSelf,
   worldTotal,
 } from '../src/lib/game/worldStats.js';
 
@@ -27,21 +26,6 @@ describe('worldTotal', () => {
   it('counts every concluded outcome', () => {
     expect(worldTotal({ won: 3, lost: 2, abandoned: 1 })).toBe(6);
     expect(worldTotal(null)).toBe(0);
-  });
-});
-
-describe('worldSelf', () => {
-  it('reports the exact result for the first-player state', () => {
-    expect(worldSelf({ outcome: 'won', guesses: 4, hintsUsed: 1, mistakes: 1 })).toEqual({
-      guesses: '4',
-      hints: '1',
-      mistakes: '1',
-    });
-    expect(worldSelf({ outcome: 'lost', guesses: 6, hintsUsed: 0, mistakes: 2 })).toEqual({
-      guesses: 'Out',
-      hints: '0',
-      mistakes: '2',
-    });
   });
 });
 

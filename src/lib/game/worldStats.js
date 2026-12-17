@@ -3,7 +3,8 @@
  *
  * The block has four states:
  * - `none`  — no aggregates yet (POST pending/failed/offline): render nothing.
- * - `first` — exactly one player (you): show your result, no comparison.
+ * - `first` — exactly one player (you): the map renders with a single dot,
+ *   captioned so it does not read as a comparison.
  * - `early` — fewer than `WORLD_FULL_AT` players: show the map but describe it
  *   with raw counts, never percentages.
  * - `full`  — enough players for percentages.
@@ -44,13 +45,4 @@ export function worldPhase(stats) {
   if (total === 1) return 'first';
   if (total < WORLD_FULL_AT) return 'early';
   return 'full';
-}
-
-/** Exact self values for the first-player state. */
-export function worldSelf({ outcome, guesses, hintsUsed, mistakes }) {
-  return {
-    guesses: outcome === 'won' ? String(guesses) : 'Out',
-    hints: String(hintsUsed),
-    mistakes: String(mistakes),
-  };
 }

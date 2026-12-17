@@ -105,10 +105,11 @@ Pitfalls that make this silently lie:
   (`"<hints>-<mistakes>"` → guess-count split) into the 3×3 grid and buckets
   both axes at `0 / 1 / 2+`. Those bucket edges are a presentation choice and
   live only there: the backend stores raw pairs, so retuning them needs no
-  migration. `worldPhase()` still gates the presentation: no aggregates render
-  nothing; one player renders "First to finish today" with the result chips and
-  no comparison; fewer than `WORLD_FULL_AT` (20) players show the map under an
-  "Early day" line. The header count is the map's own total, so the label and
+  migration. `worldPhase()` gates the copy, not the map: no aggregates render
+  nothing; the map renders from the first player, captioned "First to finish
+  today" (one dot and eight empty cells is the honest picture, and the readout
+  already states their result — a separate chip row only repeated it); fewer
+  than `WORLD_FULL_AT` (20) players caption it "Early day". The header count is the map's own total, so the label and
   the marks always agree; abandoned games have no solve length and stay off the
   map.
   - **Your own result is always in the numbers.** The backend counts it: both
