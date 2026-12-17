@@ -387,7 +387,8 @@ Pitfalls that make this silently lie:
     a saved game for a *different* target drops it, since its indices would
     point at rows that no longer exist). `onHintPress` also marks **before**
     opening, so the state change cannot be skipped if the environment replaces
-    the page mid-handler.
+    the page mid-handler, and only when there is a URL to open — a press that
+    opens nothing must not count as a hint the player never saw.
   `buildScryfallQuery()` returns the raw (unencoded) clause string, and
   `buildScryfallSearchUrl()` is just it URL-encoded, so the hint's count and the
   link it opens always search the same set.

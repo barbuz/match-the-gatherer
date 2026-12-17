@@ -279,11 +279,14 @@
   }
 
   function onHintPress() {
+    // Nothing to search: don't record a hint the player never saw.
+    const url = hintLink.url;
+    if (!url) return;
     // Mark before opening: this press can replace the current document (a
     // `_blank` open that the browser turns into a same-tab navigation), and the
     // marker must be recorded before that can happen.
     game.markHintUsed();
-    if (hintLink.url) window.open(hintLink.url, '_blank');
+    window.open(url, '_blank');
   }
 </script>
 

@@ -463,4 +463,16 @@ describe('GameBoard hint press wiring', () => {
     expect(body).toContain('markHintUsed');
     expect(body.indexOf('markHintUsed')).toBeLessThan(body.indexOf('window.open'));
   });
+
+  it('records nothing when there is no search to open', () => {
+    const board = readFileSync(
+      new URL('../src/lib/components/GameBoard.svelte', import.meta.url),
+      'utf8',
+    );
+    const handler = board.slice(board.indexOf('function onHintPress'));
+    const body = handler.slice(0, handler.indexOf('}'));
+    // A press that opens nothing must not count as a hint used.
+    expect(body).toMatch(/if \(!url\) return;/);
+    expect(body.indexOf('if (!url) return;')).toBeLessThan(body.indexOf('markHintUsed'));
+  });
 });
