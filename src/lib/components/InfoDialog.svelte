@@ -5,10 +5,18 @@
    * panel. Opens from the ⓘ button next to the theme toggle.
    */
   import { onMount, onDestroy } from 'svelte';
+  import { FEEDBACK_URL, writeFeedbackAttachment } from '../feedback.js';
 
   let open = false;
   let visible = false;
   let dialogEl;
+
+  // The log write is async (IndexedDB), so the link waits for it before going.
+  async function handleFeedback(event) {
+    event.preventDefault();
+    await writeFeedbackAttachment();
+    window.location.href = FEEDBACK_URL;
+  }
 
   function openModal() {
     open = true;
@@ -118,6 +126,11 @@
         close the tab any time and come back to the game later in the day. When a daily game ends, an
         anonymous result (win/loss, guess count, hints used) is sent to the server so you can see how
         the world did — no account and no personal data.
+      </p>
+
+      <p>
+        Something wrong, or a clue that doesn't add up? <a href={FEEDBACK_URL} on:click={handleFeedback}>Tell me</a>
+        — the report can carry the day's puzzle and your guesses with it.
       </p>
 
       <div class="disclaimer" aria-label="Disclaimer and attribution">

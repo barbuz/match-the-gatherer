@@ -10,6 +10,7 @@
   import { utcDateKey } from '../game/dailySeed.js';
   import { compareCards } from '../game/comparison.js';
   import { createGame, MAX_GUESSES } from '../game/gameState.js';
+  import { currentGame } from '../game/currentGame.js';
   import { gatherHints, buildScryfallSearchUrl, buildScryfallQuery } from '../game/hints.js';
   import { analyzeGuesses, countMistakes } from '../game/consistency.js';
   import { endgameMessage } from '../game/endgame.js';
@@ -235,6 +236,7 @@
       targetName = targetCard.name;
       if (token !== setupToken) return; // superseded by a retry
       game = createGame({ dayKey, targetName, targetCard, baseHints: revealHints(reveal) });
+      currentGame.set({ dayKey, game });
       unsubscribe?.();
       unsubscribe = game.subscribe((s) => (state = s));
       await game.load();
