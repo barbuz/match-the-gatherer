@@ -7,7 +7,7 @@
    * states live in `worldStats.js` (no data / first player / small sample) and
    * the folding plus the copy live in `positionGrid.js`.
    */
-  import { worldPhase, worldSelf } from '../game/worldStats.js';
+  import { worldPhase } from '../game/worldStats.js';
   import {
     MARK_DOT,
     MARK_HEIGHT,
@@ -37,31 +37,11 @@
   $: marks = markMode(grid.maxColumn);
   $: pitch = marks.pitch;
   $: barMode = marks.barMode;
-  $: self = worldSelf({ outcome, guesses, hintsUsed, mistakes });
-  $: guessChip =
-    self.guesses === 'Out'
-      ? 'Out of guesses'
-      : `${self.guesses} ${self.guesses === '1' ? 'guess' : 'guesses'}`;
   $: youCell = grid.cells.find((cell) => cellKey(cell) === youKey) ?? null;
   $: youMissing = grid.total > 0 && (youCell?.total ?? 0) === 0;
 </script>
 
-{#if phase === 'first'}
-  <section class="world" aria-labelledby="world-title">
-    <div class="world__head">
-      <h3 id="world-title">You vs. the world</h3>
-      <span class="world__total">1 player</span>
-    </div>
-    <p class="world__first">First to finish today.</p>
-    <p class="world__sub">You're the first to finish — the crowd is still arriving.</p>
-    <div class="world__self">
-      <span class="chip">{guessChip}</span>
-      <span class="chip">{self.hints} {self.hints === '1' ? 'hint' : 'hints'}</span>
-      <span class="chip" class:chip--warn={self.mistakes !== '0'}>{self.mistakes}
-        {self.mistakes === '1' ? 'mistake' : 'mistakes'}</span>
-    </div>
-  </section>
-{:else if phase !== 'none' && grid.total > 0}
+{#if phase !== 'none' && grid.total > 0}
   <section
     class="world"
     aria-labelledby="world-title"
@@ -71,7 +51,10 @@
       <h3 id="world-title">You vs. the world</h3>
       <span class="world__total">{grid.total} {grid.total === 1 ? 'player' : 'players'}</span>
     </div>
-    {#if phase === 'early'}
+    {#if phase === 'first'}
+      <p class="world__first">First to finish today.</p>
+      <p class="world__sub">You're the first to finish — the crowd is still arriving.</p>
+    {:else if phase === 'early'}
       <p class="world__early">Early day · {grid.total} players so far.</p>
     {/if}
 
@@ -207,26 +190,6 @@
   .world__early {
     margin-top: 0.55rem;
   }
-  .world__self {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem;
-    margin-top: 0.6rem;
-  }
-  .chip {
-    padding: 0.12rem 0.5rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-pill);
-    color: var(--fg);
-    font-family: var(--font-mono);
-    font-size: 0.7rem;
-    font-variant-numeric: tabular-nums;
-  }
-  .chip--warn {
-    border-color: var(--warn-fg);
-    color: var(--warn-fg);
-  }
-
   /* The map: hints across, mistakes up the left margin. */
   .map {
     display: grid;
