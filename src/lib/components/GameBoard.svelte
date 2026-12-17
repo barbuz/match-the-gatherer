@@ -279,8 +279,11 @@
   }
 
   function onHintPress() {
-    if (hintLink.url) window.open(hintLink.url, '_blank');
+    // Mark before opening: this press can replace the current document (a
+    // `_blank` open that the browser turns into a same-tab navigation), and the
+    // marker must be recorded before that can happen.
     game.markHintUsed();
+    if (hintLink.url) window.open(hintLink.url, '_blank');
   }
 </script>
 
