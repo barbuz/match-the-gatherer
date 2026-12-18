@@ -5,6 +5,8 @@
    */
   import { onMount, onDestroy } from 'svelte';
   import { ensureData, dataStatus } from '../stores/backgroundFetch.js';
+  import { feedbackSnapshot } from '../feedback.js';
+  import { API_BASE } from '../api/config.js';
   import { fetchCardByName, countSearchResults } from '../api/scryfall.js';
   import { fetchDailyCard } from '../api/dailyApi.js';
   import { utcDateKey } from '../game/dailySeed.js';
@@ -74,6 +76,22 @@
     // Before the first guess the bar starts at the name-list size, unless the
     // daily clue already narrowed the field (counted below).
     initialCount: preGuessCount ?? names.length,
+  });
+
+  // What the footer's report link carries. The target stays out until the game
+  // ends: a mid-game report must not read as a peek at the answer.
+  $: feedbackSnapshot.set({
+    dayKey,
+    phase,
+    error,
+    submitError,
+    dataPhase: $dataStatus.phase,
+    status: state.status,
+    maxGuesses: MAX_GUESSES,
+    hintsUsed: state.hintsUsed.length,
+    guesses: state.guesses.map((guess) => guess?.card?.name ?? guess?.name ?? '?'),
+    targetName: state.status === 'playing' ? null : targetName,
+    apiBase: API_BASE,
   });
 
   $: if (baseHints.length > 0) {
