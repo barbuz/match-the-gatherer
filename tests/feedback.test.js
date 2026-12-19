@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   ATTACHMENT_KEY,
+  FEEDBACK_NOTE_URL,
   FEEDBACK_URL,
   attachReport,
   buildFeedbackAttachment,
@@ -76,6 +77,12 @@ describe('buildFeedbackAttachment', () => {
     expect(attachment.at).toBe(1_700_000_000_000);
     expect(attachment.version).toMatch(/^v\d+\.\d+\.\d+$/);
     expect(FEEDBACK_URL).toBe('https://barbuz.github.io/feedback/?app=match-the-gatherer');
+  });
+
+  it('asks for a note in the info overlay, and a report in the footer', () => {
+    expect(FEEDBACK_NOTE_URL).toBe(
+      'https://barbuz.github.io/feedback/?app=match-the-gatherer&kind=note'
+    );
   });
 });
 

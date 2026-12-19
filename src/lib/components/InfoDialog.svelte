@@ -5,6 +5,7 @@
    * panel. Opens from the ⓘ button next to the theme toggle.
    */
   import { onMount, onDestroy } from 'svelte';
+  import { FEEDBACK_NOTE_URL } from '../feedback.js';
 
   let open = false;
   let visible = false;
@@ -118,6 +119,13 @@
         close the tab any time and come back to the game later in the day. When a daily game ends, an
         anonymous result (win/loss, guess count, hints used) is sent to the server so you can see how
         the world did — no account and no personal data.
+      </p>
+
+      <h3>Tell me something</h3>
+      <p>
+        A board that misbehaves has <strong>report a bug</strong> in the footer, which sends
+        the day's game with it. For anything else — a rule that reads wrong, a feature you
+        would use — <a href={FEEDBACK_NOTE_URL}>send feedback</a>.
       </p>
 
       <div class="disclaimer" aria-label="Disclaimer and attribution">

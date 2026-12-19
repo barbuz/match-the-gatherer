@@ -653,6 +653,11 @@ footer reads it on the click. **The target stays out until the game ends** —
 a mid-game report must not read as a peek at the answer, and the page shows the
 text before it is sent. Keep that rule if you add fields.
 
+The info overlay's **send feedback** link asks the same page for something other
+than a fault: `&kind=note` (`FEEDBACK_NOTE_URL`), a plain anchor that writes no
+log. A rule that reads wrong is not a bug report, and the page's note mode is
+where it belongs.
+
 Write on the click and never on load: a key written on every page load turns the
 feedback page into a silent collector. The app and the hub share
 `barbuz.github.io`, so the key survives the hop in production; a local dev server

@@ -15,6 +15,9 @@ import { APP_VERSION } from './version.js';
 
 export const FEEDBACK_APP = 'match-the-gatherer';
 export const FEEDBACK_URL = `https://barbuz.github.io/feedback/?app=${FEEDBACK_APP}`;
+
+/** The same page asking for something rather than reporting a fault: no log. */
+export const FEEDBACK_NOTE_URL = `${FEEDBACK_URL}&kind=note`;
 export const ATTACHMENT_KEY = 'barbuz_feedback_attachment';
 
 /** What the board publishes: null until it has something worth reporting. */
