@@ -117,7 +117,9 @@
         Daily games are tracked locally in your browser (games played, won, win rate), and you can
         close the tab any time and come back to the game later in the day. When a daily game ends, an
         anonymous result (win/loss, guess count, hints used) is sent to the server so you can see how
-        the world did — no account and no personal data.
+        the world did. A random ID is generated fresh each UTC day and sent only so the server doesn't
+        count the same result twice; it isn't used for ads or to follow you across days. No account,
+        and no personal data beyond that short-lived random ID.
       </p>
 
       <div class="disclaimer" aria-label="Disclaimer and attribution">

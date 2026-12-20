@@ -7,10 +7,17 @@
  * never blocks play (backend spec §8).
  */
 import { dbGet, dbSet } from '../storage/db.js';
+import { utcDateKey } from '../game/dailySeed.js';
 import { APP_VERSION } from '../version.js';
 import { API_BASE } from './config.js';
 
 const DEVICE_KEY = 'mtg:device-id';
+/**
+ * How many UTC days of IDs to keep. A report normally lands on its own day;
+ * the small window covers a game concluded just before midnight and reported
+ * on reload. Older IDs are dropped so a device cannot be followed across days.
+ */
+const DEVICE_DAYS = 3;
 
 /** RFC 4122 v4 UUID; `crypto.randomUUID` when the browser has it. */
 function newDeviceId() {
@@ -22,12 +29,26 @@ function newDeviceId() {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-/** Stable per-install device id; generated once and persisted locally. */
-export async function getDeviceId() {
+/**
+ * A random ID for one UTC day, generated fresh each day and persisted locally.
+ *
+ * The server only needs it to dedupe a single `(date, deviceId)` result, so a
+ * daily rotation is enough. A bare string under `mtg:device-id` is the old
+ * install-wide id: ignore it and overwrite it, or an upgrade would keep the
+ * cross-day identifier this change is meant to remove.
+ */
+export async function getDeviceId(dayKey = utcDateKey()) {
   const stored = await dbGet(DEVICE_KEY);
-  if (stored) return stored;
+  const ids = stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {};
+  if (typeof ids[dayKey] === 'string' && ids[dayKey]) return ids[dayKey];
+
   const id = newDeviceId();
-  await dbSet(DEVICE_KEY, id);
+  const next = { ...ids, [dayKey]: id };
+  // Keep the newest days plus the requested one, so a late report still
+  // dedupes without letting the map grow.
+  const keep = new Set([...Object.keys(next).sort().slice(-DEVICE_DAYS), dayKey]);
+  const trimmed = Object.fromEntries([...keep].sort().map((day) => [day, next[day]]));
+  await dbSet(DEVICE_KEY, trimmed);
   return id;
 }
 
@@ -40,6 +61,10 @@ export async function getDeviceId() {
  * required: the backend rejects a report without it (400) rather than counting
  * it as a clean solve, so an outdated client simply doesn't report.
  *
+ * The `deviceId` is scoped to the reported `date`; the backend prunes its
+ * dedupe rows after a short grace window, so neither side keeps a cross-day
+ * identifier.
+ *
  * `byPosition` is the endgame map's source: raw `"<hints>-<mistakes>"` pairs,
  * each holding the guess-count split. The display buckets live in
  * `game/positionGrid.js`.
@@ -51,7 +76,7 @@ export async function getDeviceId() {
  */
 export async function reportDailyResult({ date, outcome, guesses, hintsUsed, mistakes }) {
   try {
-    const deviceId = await getDeviceId();
+    const deviceId = await getDeviceId(date);
     const res = await fetch(`${API_BASE}/api/stats`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

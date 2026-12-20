@@ -212,12 +212,13 @@ describe('fetchDailyCard', () => {
 });
 
 describe('statsApi', () => {
-  it('posts the anonymous result with the app version and a stable device id', async () => {
+  it('posts the anonymous result with the app version and a per-day device id', async () => {
     const store = stubDb();
     const fetchMock = vi.fn().mockResolvedValue(plain({ date: '2026-09-15', won: 2 }));
     vi.stubGlobal('fetch', fetchMock);
-    globalThis.crypto ??= {};
-    globalThis.crypto.randomUUID ??= () => '11111111-2222-4333-8444-555555555555';
+    vi.stubGlobal('crypto', {
+      randomUUID: () => '11111111-2222-4333-8444-555555555555',
+    });
 
     const { reportDailyResult, getDeviceId } = await import('../src/lib/api/statsApi.js');
     const stats = await reportDailyResult({
@@ -232,7 +233,8 @@ describe('statsApi', () => {
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('https://match-the-gatherer.barbuz.workers.dev/api/stats');
     expect(init.method).toBe('POST');
-    expect(JSON.parse(init.body)).toMatchObject({
+    const body = JSON.parse(init.body);
+    expect(body).toMatchObject({
       date: '2026-09-15',
       outcome: 'won',
       guesses: 4,
@@ -241,9 +243,48 @@ describe('statsApi', () => {
       clientVersion: expect.any(String),
       deviceId: expect.any(String),
     });
-    // Persisted once, so the same install always reports the same id.
-    expect(await getDeviceId()).toBe(JSON.parse(init.body).deviceId);
-    expect(store['mtg:device-id']).toBe(JSON.parse(init.body).deviceId);
+    // The same day reuses the id; the stored value is a day→id map, not a
+    // bare install-wide string.
+    expect(await getDeviceId('2026-09-15')).toBe(body.deviceId);
+    expect(store['mtg:device-id']).toEqual({ '2026-09-15': body.deviceId });
+  });
+
+  it('rotates the device id per UTC day and keeps only a short window', async () => {
+    const store = stubDb();
+    let n = 0;
+    vi.stubGlobal('crypto', {
+      randomUUID: () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`,
+    });
+
+    const { getDeviceId } = await import('../src/lib/api/statsApi.js');
+    const first = await getDeviceId('2026-09-15');
+    expect(await getDeviceId('2026-09-15')).toBe(first);
+    const second = await getDeviceId('2026-09-16');
+    expect(second).not.toBe(first);
+    expect(store['mtg:device-id']).toEqual({
+      '2026-09-15': first,
+      '2026-09-16': second,
+    });
+
+    // Four more days: only the newest three days stay in the map.
+    for (const day of ['2026-09-17', '2026-09-18', '2026-09-19', '2026-09-20']) {
+      await getDeviceId(day);
+    }
+    expect(Object.keys(store['mtg:device-id'])).toEqual([
+      '2026-09-18',
+      '2026-09-19',
+      '2026-09-20',
+    ]);
+  });
+
+  it('drops a legacy install-wide id instead of reusing it', async () => {
+    const store = stubDb();
+    store['mtg:device-id'] = 'legacy-install-wide-id';
+    vi.stubGlobal('crypto', { randomUUID: () => 'new-per-day-id' });
+
+    const { getDeviceId } = await import('../src/lib/api/statsApi.js');
+    expect(await getDeviceId('2026-09-15')).toBe('new-per-day-id');
+    expect(store['mtg:device-id']).toEqual({ '2026-09-15': 'new-per-day-id' });
   });
 
   it('never throws: an offline sink or an error status resolves to null', async () => {
