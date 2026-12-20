@@ -77,7 +77,9 @@ Pitfalls that make this silently lie:
   The ID rotates daily, so it cannot link a device across days; a bare
   install-wide string under that key is ignored and overwritten. Reporting is
   best-effort — offline/`400`/`429` resolve to `null` and never block the
-  summary. A concluded game
+  summary. The backend accepts only today's and yesterday's dates; a tab left
+  open for longer than that gets a `400` and shows the summary without world
+  stats. A concluded game
   restored from storage refreshes its aggregates on load (`reportIfConcluded`):
   it re-`POST`s only when they never arrived, and otherwise reads them back via
   `GET /api/stats/<date>` (`fetchDailyStats`, backend spec §4.4) so a reload
