@@ -13,11 +13,12 @@ import { API_BASE } from './config.js';
 
 const DEVICE_KEY = 'mtg:device-id';
 /**
- * How many UTC days of IDs to keep. A report normally lands on its own day;
- * the small window covers a game concluded just before midnight and reported
- * on reload. Older IDs are dropped so a device cannot be followed across days.
+ * How many UTC days of IDs to keep. The backend accepts a report for today or
+ * yesterday, so two days cover a game concluded just before midnight and
+ * reported on reload. Older IDs are dropped so a device cannot be followed
+ * across days.
  */
-const DEVICE_DAYS = 3;
+const DEVICE_DAYS = 2;
 
 /** RFC 4122 v4 UUID; `crypto.randomUUID` when the browser has it. */
 function newDeviceId() {
@@ -62,8 +63,8 @@ export async function getDeviceId(dayKey = utcDateKey()) {
  * it as a clean solve, so an outdated client simply doesn't report.
  *
  * The `deviceId` is scoped to the reported `date`; the backend prunes its
- * dedupe rows after a short grace window, so neither side keeps a cross-day
- * identifier.
+ * dedupe rows to the same one-day window it accepts, so neither side keeps a
+ * cross-day identifier.
  *
  * `byPosition` is the endgame map's source: raw `"<hints>-<mistakes>"` pairs,
  * each holding the guess-count split. The display buckets live in

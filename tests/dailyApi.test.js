@@ -266,12 +266,12 @@ describe('statsApi', () => {
       '2026-09-16': second,
     });
 
-    // Four more days: only the newest three days stay in the map.
+    // Four more days: only the newest two days stay in the map, matching the
+    // backend's today-or-yesterday window.
     for (const day of ['2026-09-17', '2026-09-18', '2026-09-19', '2026-09-20']) {
       await getDeviceId(day);
     }
     expect(Object.keys(store['mtg:device-id'])).toEqual([
-      '2026-09-18',
       '2026-09-19',
       '2026-09-20',
     ]);
