@@ -16,7 +16,8 @@ stats come from the [backend](https://github.com/barbuz/match-the-gatherer-backe
   first release date, and oracle tags.
 - At the end of a daily game the result is reported anonymously and the day's
   worldwide distribution (solved-in-N, split by hint usage) is shown alongside
-  your own share text.
+  your own share text. A random per-day ID is used only to avoid counting the
+  same result twice; it rotates daily and isn't used to track you across days.
 - Opening the app drops you straight into today's game — no menu to click
   through.
 

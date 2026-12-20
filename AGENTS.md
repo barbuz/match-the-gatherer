@@ -71,9 +71,16 @@ Pitfalls that make this silently lie:
   omits `mistakes` is counted as `unknown`, never as clean. **Deploy the
   backend before the frontend**: the old backend rejects unknown fields, so a
   new client's `mistakes` field would 400 until it is live. A random
-  `deviceId` is generated once per install and stored in `mtg:device-id`;
-  the server dedupes on `(date, deviceId)`. Reporting is best-effort — offline/
-  `400`/`429` resolve to `null` and never block the summary. A concluded game
+  `deviceId` is generated once per UTC day and stored in `mtg:device-id` as a
+  day→UUID map (today and yesterday, so a late report still dedupes); the server
+  dedupes on `(date, deviceId)` and prunes its dedupe rows to the same one-day
+  window.
+  The ID rotates daily, so it cannot link a device across days; a bare
+  install-wide string under that key is ignored and overwritten. Reporting is
+  best-effort — offline/`400`/`429` resolve to `null` and never block the
+  summary. The backend accepts only today's and yesterday's dates; a tab left
+  open for longer than that gets a `400` and shows the summary without world
+  stats. A concluded game
   restored from storage refreshes its aggregates on load (`reportIfConcluded`):
   it re-`POST`s only when they never arrived, and otherwise reads them back via
   `GET /api/stats/<date>` (`fetchDailyStats`, backend spec §4.4) so a reload
