@@ -5,6 +5,7 @@
    * panel. Opens from the ⓘ button next to the theme toggle.
    */
   import { onMount, onDestroy } from 'svelte';
+  import { FEEDBACK_NOTE_URL } from '../feedback.js';
 
   let open = false;
   let visible = false;
@@ -120,6 +121,13 @@
         the world did. A random ID is generated fresh each UTC day and sent only so the server doesn't
         count the same result twice; it isn't used for ads or to follow you across days. No account,
         and no personal data beyond that short-lived random ID.
+      </p>
+
+      <h3>Tell me something</h3>
+      <p>
+        A board that misbehaves has <strong>report a bug</strong> in the footer, which sends
+        the day's game with it. For anything else — a rule that reads wrong, a feature you
+        would use — <a href={FEEDBACK_NOTE_URL}>send feedback</a>.
       </p>
 
       <div class="disclaimer" aria-label="Disclaimer and attribution">

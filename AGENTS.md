@@ -646,3 +646,27 @@ Pitfalls that make this silently lie:
 
 
 - Emoji fonts may be missing in headless browsers (glyphs show as boxes) — not a bug.
+## Feedback
+
+The footer's **report a bug** link goes to the hub's feedback page with
+`?app=match-the-gatherer` (`src/lib/feedback.js`). The click writes
+`localStorage['barbuz_feedback_attachment']` under the hub's key, carrying the
+version, the day key, the phase, the guess list, the hint count and the backend
+URL. The page shows the text, lets the reader drop it, and only a bug report
+carries it.
+
+The board publishes that into the `feedbackSnapshot` store as it changes; the
+footer reads it on the click. **The target stays out until the game ends** —
+a mid-game report must not read as a peek at the answer, and the page shows the
+text before it is sent. Keep that rule if you add fields.
+
+The info overlay's **send feedback** link asks the same page for something other
+than a fault: `&kind=note` (`FEEDBACK_NOTE_URL`), a plain anchor that writes no
+log. A rule that reads wrong is not a bug report, and the page's note mode is
+where it belongs.
+
+Write on the click and never on load: a key written on every page load turns the
+feedback page into a silent collector. The app and the hub share
+`barbuz.github.io`, so the key survives the hop in production; a local dev server
+is a different origin, where the link still works but the page finds no details.
+The hub's `docs/NEW-APP.md` → "Handing over a log" has the contract.

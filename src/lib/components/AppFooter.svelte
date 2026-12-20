@@ -1,5 +1,6 @@
 <script>
   import { APP_VERSION } from '../version.js';
+  import { FEEDBACK_URL, attachReport, feedbackSnapshot } from '../feedback.js';
   import BARBUZ_LOCKUP from './barbuz-lockup.svg?raw';
 
   const SITE = 'https://barbuz.github.io';
@@ -17,6 +18,8 @@
     <a href={REPO} target="_blank" rel="noopener">source ↗</a>
     <span aria-hidden="true">·</span>
     <a href={TIP} target="_blank" rel="noopener">leave a tip ↗</a>
+    <span aria-hidden="true">·</span>
+    <a href={FEEDBACK_URL} on:click={() => attachReport($feedbackSnapshot)}>report a bug ↗</a>
   </p>
   <p class="foot__ver">v{APP_VERSION}</p>
 </footer>
