@@ -131,14 +131,16 @@ Pitfalls that make this silently lie:
     empty for the player (a report that never counted, e.g. a `429`) gets a
     note rather than a highlight.
 - **Challenge links** (`lib/game/challenge.js`, `ChallengeResult.svelte`): a concluded result travels in the URL hash as
-  `#/challenge?v=1&d=<day>&o=w|l&g=<n>&l=<levels>&c=<counts>&hi=<hint-indices>&mi=<mistake-indices>`.
-  All per-guess fields are mandatory: `l` is one match level per guess (a win
-  ends at 6; a loss has no 6), `c` is the cumulative pool count after each
-  guess (`-` for an unresolved count, non-increasing), and `hi`/`mi` are
-  0-based guess indices (empty strings allowed). The payload is card-blind: no
-  guessed names, hint clauses, target or device id. `parseChallenge()` returns
-  `none` / `ok` / `invalid`; a same-day challenge activates, a different day is
-  a stale note and today's game plays normally.
+  `#/challenge?c=<token>`. The token is a compact bit-packed v2 payload —
+  day, outcome, guess count, per-guess levels, counts, hint/mistake masks — plus
+  a 16-bit checksum, base64url-encoded (30 chars for a six-guess game). The
+  packing keeps links short and makes casual editing non-obvious; the checksum
+  catches accidental corruption, not deliberate forgery. All per-guess fields
+  are mandatory. The payload is card-blind: no guessed names, hint clauses,
+  target or device id. `parseChallenge()` also accepts the legacy readable
+  `v=1&d=…` query so old links keep working. It returns `none` / `ok` /
+  `invalid`; a same-day challenge activates, a different day is a stale note
+  and today's game plays normally.
   - The challenger's final result is not shown while playing; their progress
     appears only through the count-bar marker, per-guess match levels, the hint
     pill and the mistake badge. The count bar is the live race: `barTargetFor()` returns the displayed

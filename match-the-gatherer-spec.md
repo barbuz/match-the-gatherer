@@ -222,15 +222,16 @@ followed by the emoji rows. It is a self-contained URL fragment, so no backend
 storage or account is involved:
 
 ```text
-#/challenge?v=1&d=2026-12-21&o=w&g=3&l=2,3,6&c=1200,40,1&hi=0&mi=1
+#/challenge?c=<token>
 ```
 
-- `d` is the UTC day key; `o` is `w`/`l`; `g` is the number of guesses used.
-- `l` is the match level of each guess (a win ends at 6; a loss has no 6).
-- `c` is the cumulative number of possible cards after each guess (`-` when
-  that count never resolved), the same signal as the count bar.
-- `hi` / `mi` are the 0-based guess indices where the challenger used a hint or
-  made a mistake (empty when none).
+- `c` is a compact, bit-packed v2 token: day, outcome, guess count, per-guess
+  match levels, per-guess pool counts, and hint/mistake masks.
+- A 16-bit checksum catches accidental corruption. This is obfuscation, not
+  authenticity: a deliberate edit can be re-encoded.
+- The token is base64url, so the old readable fields are no longer exposed.
+  The parser still accepts the legacy `v=1&d=…` query for previously shared
+  links.
 - No guessed card names, hint clauses, target, or device id are included.
 
 When a same-day link is opened, the daily game plays normally. The challenger's

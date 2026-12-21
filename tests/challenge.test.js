@@ -37,6 +37,17 @@ const lossResult = {
 };
 
 const query = (result) => challengeQuery(result);
+const legacyQuery = (result) =>
+  [
+    'v=1',
+    `d=${result.dayKey}`,
+    `o=${result.outcome}`,
+    `g=${result.guesses}`,
+    `l=${result.levels.map((value) => (value == null ? '-' : value)).join(',')}`,
+    `c=${result.counts.map((value) => (value == null ? '-' : value)).join(',')}`,
+    `hi=${result.hints.join(',')}`,
+    `mi=${result.mistakes.join(',')}`,
+  ].join('&');
 const removeParam = (raw, key) =>
   raw
     .split('&')
@@ -77,21 +88,59 @@ describe('parseChallenge', () => {
     expect(parsed.challenge.mistakes).toEqual([]);
   });
 
+  it('round-trips unknown counts in a packed link', () => {
+    const parsed = parseChallenge(query({ ...winResult, counts: [100, null, 1] }));
+    expect(parsed.status).toBe('ok');
+    expect(parsed.challenge.counts).toEqual([100, null, 1]);
+  });
+
+  it('uses an opaque token instead of readable fields', () => {
+    const raw = query(winResult);
+    expect(raw).toMatch(/^c=[A-Za-z0-9_-]{30}$/);
+    expect(raw).not.toContain('&');
+    expect(raw).not.toContain('2026-12-18');
+  });
+
+  it('rejects a token with a bad checksum', () => {
+    const raw = query(winResult);
+    const token = raw.slice(2);
+    const tampered = `${token.slice(0, 5)}${token[5] === 'A' ? 'B' : 'A'}${token.slice(6)}`;
+    expect(parseChallenge(`c=${tampered}`).status).toBe('invalid');
+  });
+
+  it('rejects a truncated token', () => {
+    expect(parseChallenge(query(winResult).slice(0, -1)).status).toBe('invalid');
+  });
+
+  it('still accepts legacy readable links', () => {
+    const parsed = parseChallenge(legacyQuery(winResult));
+    expect(parsed.status).toBe('ok');
+    expect(parsed.challenge).toMatchObject({
+      day: winResult.dayKey,
+      outcome: winResult.outcome,
+      guesses: winResult.guesses,
+      levels: winResult.levels,
+      counts: winResult.counts,
+      hints: winResult.hints,
+      mistakes: winResult.mistakes,
+    });
+  });
+
   it('rejects an unsupported version', () => {
-    expect(parseChallenge(setParam(query(winResult), 'v', '2')).status).toBe('invalid');
+    expect(parseChallenge(setParam(legacyQuery(winResult), 'v', '2')).status).toBe('invalid');
   });
 
   it('rejects an impossible date', () => {
-    expect(parseChallenge(setParam(query(winResult), 'd', '2026-02-30')).status).toBe('invalid');
+    expect(parseChallenge(setParam(legacyQuery(winResult), 'd', '2026-02-30')).status).toBe('invalid');
   });
 
   it('rejects a bad outcome', () => {
-    expect(parseChallenge(setParam(query(winResult), 'o', 'x')).status).toBe('invalid');
+    expect(parseChallenge(setParam(legacyQuery(winResult), 'o', 'x')).status).toBe('invalid');
   });
 
   it('rejects a guess count outside the budget', () => {
-    expect(parseChallenge(setParam(query(winResult), 'g', '0')).status).toBe('invalid');
-    expect(parseChallenge(setParam(query(winResult), 'g', '7')).status).toBe('invalid');
+    expect(parseChallenge(setParam(legacyQuery(winResult), 'g', '0')).status).toBe('invalid');
+    expect(parseChallenge(setParam(legacyQuery(winResult), 'g', '7')).status).toBe('invalid');
   });
 
   it('rejects a loss that did not use every guess', () => {
@@ -100,50 +149,50 @@ describe('parseChallenge', () => {
   });
 
   it('rejects a levels array with the wrong length', () => {
-    expect(parseChallenge(setParam(query(winResult), 'l', '2,3')).status).toBe('invalid');
+    expect(parseChallenge(setParam(legacyQuery(winResult), 'l', '2,3')).status).toBe('invalid');
   });
 
   it('rejects an out-of-range level', () => {
-    expect(parseChallenge(setParam(query(winResult), 'l', '0,3,6')).status).toBe('invalid');
-    expect(parseChallenge(setParam(query(winResult), 'l', '2,3,7')).status).toBe('invalid');
+    expect(parseChallenge(setParam(legacyQuery(winResult), 'l', '0,3,6')).status).toBe('invalid');
+    expect(parseChallenge(setParam(legacyQuery(winResult), 'l', '2,3,7')).status).toBe('invalid');
   });
 
   it('requires a win to end at level 6', () => {
-    expect(parseChallenge(setParam(query(winResult), 'l', '2,3,5')).status).toBe('invalid');
-    expect(parseChallenge(setParam(query(winResult), 'l', '6,3,6')).status).toBe('invalid');
+    expect(parseChallenge(setParam(legacyQuery(winResult), 'l', '2,3,5')).status).toBe('invalid');
+    expect(parseChallenge(setParam(legacyQuery(winResult), 'l', '6,3,6')).status).toBe('invalid');
   });
 
   it('rejects level 6 on a loss', () => {
-    expect(parseChallenge(setParam(query(lossResult), 'l', '1,2,3,4,5,6')).status).toBe('invalid');
+    expect(parseChallenge(setParam(legacyQuery(lossResult), 'l', '1,2,3,4,5,6')).status).toBe('invalid');
   });
 
   it('rejects a counts array with the wrong length or bad value', () => {
-    expect(parseChallenge(setParam(query(winResult), 'c', '100,20')).status).toBe('invalid');
-    expect(parseChallenge(setParam(query(winResult), 'c', '100,20,-2')).status).toBe('invalid');
+    expect(parseChallenge(setParam(legacyQuery(winResult), 'c', '100,20')).status).toBe('invalid');
+    expect(parseChallenge(setParam(legacyQuery(winResult), 'c', '100,20,-2')).status).toBe('invalid');
   });
 
   it('rejects counts that increase', () => {
-    expect(parseChallenge(setParam(query(winResult), 'c', '100,200,1')).status).toBe('invalid');
+    expect(parseChallenge(setParam(legacyQuery(winResult), 'c', '100,200,1')).status).toBe('invalid');
   });
 
   it('requires a win to end with one card left', () => {
-    expect(parseChallenge(setParam(query(winResult), 'c', '100,20,2')).status).toBe('invalid');
+    expect(parseChallenge(setParam(legacyQuery(winResult), 'c', '100,20,2')).status).toBe('invalid');
   });
 
   it('allows unknown counts as dashes', () => {
-    const parsed = parseChallenge(setParam(query(winResult), 'c', '100,-,1'));
+    const parsed = parseChallenge(setParam(legacyQuery(winResult), 'c', '100,-,1'));
     expect(parsed.status).toBe('ok');
     expect(parsed.challenge.counts).toEqual([100, null, 1]);
   });
 
   it('requires the hint and mistake keys', () => {
-    expect(parseChallenge(removeParam(query(winResult), 'hi')).status).toBe('invalid');
-    expect(parseChallenge(removeParam(query(winResult), 'mi')).status).toBe('invalid');
+    expect(parseChallenge(removeParam(legacyQuery(winResult), 'hi')).status).toBe('invalid');
+    expect(parseChallenge(removeParam(legacyQuery(winResult), 'mi')).status).toBe('invalid');
   });
 
   it('rejects out-of-range or duplicate indices', () => {
-    expect(parseChallenge(setParam(query(winResult), 'hi', '3')).status).toBe('invalid');
-    expect(parseChallenge(setParam(query(winResult), 'mi', '1,1')).status).toBe('invalid');
+    expect(parseChallenge(setParam(legacyQuery(winResult), 'hi', '3')).status).toBe('invalid');
+    expect(parseChallenge(setParam(legacyQuery(winResult), 'mi', '1,1')).status).toBe('invalid');
   });
 });
 
@@ -393,10 +442,10 @@ describe('share helpers', () => {
 
   it('keeps the app path in the challenge URL', () => {
     expect(buildChallengeUrl('https://example.test/repo/', winResult)).toMatch(
-      /^https:\/\/example\.test\/repo\/#\/challenge\?v=1&d=/
+      /^https:\/\/example\.test\/repo\/#\/challenge\?c=/
     );
     expect(buildChallengeUrl('https://example.test/repo/index.html', winResult)).toMatch(
-      /^https:\/\/example\.test\/repo\/index\.html#\/challenge\?v=1&d=/
+      /^https:\/\/example\.test\/repo\/index\.html#\/challenge\?c=/
     );
   });
 });

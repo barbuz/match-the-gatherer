@@ -13,8 +13,18 @@ import { MAX_GUESSES } from './gameState.js';
 import { analyzeGuesses } from './consistency.js';
 import { scoreGuess } from './scoring.js';
 
-export const CHALLENGE_VERSION = '1';
+export const CHALLENGE_VERSION = '2';
 export const CHALLENGE_PATH = '/challenge';
+
+const LEGACY_CHALLENGE_VERSION = '1';
+const PACKED_VERSION = Number(CHALLENGE_VERSION);
+const COUNT_BITS = 17;
+const COUNT_NULL = (1 << COUNT_BITS) - 1;
+const COUNT_MAX = COUNT_NULL - 1;
+const PACKED_BYTES = 22;
+const DAY_MS = 86400000;
+const DAY_EPOCH = Date.UTC(2020, 0, 1);
+const BASE64URL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 
 const invalid = (reason) => ({ status: 'invalid', reason });
 
@@ -22,6 +32,218 @@ function isDayKey(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function dayIndex(day) {
+  if (!isDayKey(day)) return null;
+  const index = Math.round((Date.parse(`${day}T00:00:00Z`) - DAY_EPOCH) / DAY_MS);
+  return index >= 0 && index <= 0xffff ? index : null;
+}
+
+function dayFromIndex(index) {
+  const date = new Date(DAY_EPOCH + index * DAY_MS);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString().slice(0, 10);
+}
+
+function checksum(bytes) {
+  let hash = 0x811c9dc5;
+  for (const byte of bytes) {
+    hash ^= byte;
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash & 0xffff;
+}
+
+class BitWriter {
+  constructor() {
+    this.bytes = [];
+    this.current = 0;
+    this.used = 0;
+  }
+
+  write(value, width) {
+    for (let i = width - 1; i >= 0; i--) {
+      this.current = (this.current << 1) | ((value >> i) & 1);
+      this.used++;
+      if (this.used === 8) {
+        this.bytes.push(this.current);
+        this.current = 0;
+        this.used = 0;
+      }
+    }
+  }
+
+  finish() {
+    if (this.used) this.bytes.push(this.current << (8 - this.used));
+    return this.bytes;
+  }
+}
+
+class BitReader {
+  constructor(bytes) {
+    this.bytes = bytes;
+    this.offset = 0;
+  }
+
+  read(width) {
+    let value = 0;
+    for (let i = 0; i < width; i++) {
+      const byte = this.bytes[this.offset >> 3];
+      if (byte == null) throw new Error('truncated challenge payload');
+      value = (value << 1) | ((byte >> (7 - (this.offset & 7))) & 1);
+      this.offset++;
+    }
+    return value;
+  }
+
+  get remaining() {
+    return this.bytes.length * 8 - this.offset;
+  }
+}
+
+function bytesToBase64Url(bytes) {
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 3) {
+    const b0 = bytes[i];
+    const b1 = bytes[i + 1];
+    const b2 = bytes[i + 2];
+    out += BASE64URL[b0 >> 2];
+    out += BASE64URL[((b0 & 3) << 4) | ((b1 ?? 0) >> 4)];
+    if (b1 != null) out += BASE64URL[((b1 & 15) << 2) | ((b2 ?? 0) >> 6)];
+    if (b2 != null) out += BASE64URL[b2 & 63];
+  }
+  return out;
+}
+
+function base64UrlToBytes(text) {
+  if (!/^[A-Za-z0-9_-]+$/.test(text) || text.length % 4 === 1) return null;
+  const bytes = [];
+  let acc = 0;
+  let bits = 0;
+  for (const char of text) {
+    const value = BASE64URL.indexOf(char);
+    if (value < 0) return null;
+    acc = (acc << 6) | value;
+    bits += 6;
+    while (bits >= 8) {
+      bits -= 8;
+      bytes.push((acc >> bits) & 0xff);
+      acc &= (1 << bits) - 1;
+    }
+  }
+  return bits === 0 || acc === 0 ? bytes : null;
+}
+
+function encodePacked(result) {
+  const day = dayIndex(result.dayKey);
+  if (day == null) throw new Error('invalid challenge date');
+  if (result.outcome !== 'w' && result.outcome !== 'l') {
+    throw new Error('invalid challenge outcome');
+  }
+  if (!Number.isInteger(result.guesses) || result.guesses < 1 || result.guesses > MAX_GUESSES) {
+    throw new Error('invalid guess count');
+  }
+  const levels = result.levels ?? [];
+  const counts = result.counts ?? [];
+  const hints = new Set(result.hints ?? []);
+  const mistakes = new Set(result.mistakes ?? []);
+  const writer = new BitWriter();
+  writer.write(PACKED_VERSION, 8);
+  writer.write(day, 16);
+  writer.write(result.outcome === 'w' ? 1 : 0, 1);
+  writer.write(result.guesses, 3);
+  for (let i = 0; i < MAX_GUESSES; i++) writer.write(levels[i] ?? 0, 3);
+  for (let i = 0; i < MAX_GUESSES; i++) {
+    const count = counts[i];
+    if (count != null && (!Number.isInteger(count) || count < 0 || count > COUNT_MAX)) {
+      throw new Error('invalid card count');
+    }
+    writer.write(count == null ? COUNT_NULL : count, COUNT_BITS);
+  }
+  let hintMask = 0;
+  let mistakeMask = 0;
+  for (let i = 0; i < MAX_GUESSES; i++) {
+    if (hints.has(i)) hintMask |= 1 << i;
+    if (mistakes.has(i)) mistakeMask |= 1 << i;
+  }
+  writer.write(hintMask, 6);
+  writer.write(mistakeMask, 6);
+  const body = writer.finish();
+  const sum = checksum(body);
+  return Uint8Array.from([...body, (sum >> 8) & 0xff, sum & 0xff]);
+}
+
+function decodePacked(token) {
+  const bytes = base64UrlToBytes(token);
+  if (!bytes || bytes.length !== PACKED_BYTES) return invalid('invalid challenge payload');
+  const body = bytes.slice(0, -2);
+  const expected = (bytes[PACKED_BYTES - 2] << 8) | bytes[PACKED_BYTES - 1];
+  if (expected !== checksum(body)) return invalid('challenge checksum mismatch');
+  try {
+    const reader = new BitReader(body);
+    if (reader.read(8) !== PACKED_VERSION) return invalid('unsupported challenge version');
+    const day = dayFromIndex(reader.read(16));
+    if (!day) return invalid('invalid challenge date');
+    const outcome = reader.read(1) ? 'w' : 'l';
+    const guesses = reader.read(3);
+    if (guesses < 1 || guesses > MAX_GUESSES) return invalid('invalid guess count');
+    if (outcome === 'l' && guesses !== MAX_GUESSES) {
+      return invalid('a loss must use every guess');
+    }
+    const allLevels = Array.from({ length: MAX_GUESSES }, () => reader.read(3));
+    const allCounts = Array.from({ length: MAX_GUESSES }, () => {
+      const count = reader.read(COUNT_BITS);
+      return count === COUNT_NULL ? null : count;
+    });
+    const hintMask = reader.read(6);
+    const mistakeMask = reader.read(6);
+    if (reader.remaining !== 0) return invalid('invalid challenge payload');
+    for (let i = guesses; i < MAX_GUESSES; i++) {
+      if (allLevels[i] !== 0 || allCounts[i] != null) return invalid('invalid challenge padding');
+    }
+    const levels = allLevels.slice(0, guesses);
+    const counts = allCounts.slice(0, guesses);
+    if (levels.some((n) => n < 1 || n > 6)) return invalid('invalid levels');
+    if (outcome === 'w') {
+      if (levels[guesses - 1] !== 6) return invalid('a win must end at level 6');
+      if (levels.slice(0, -1).includes(6)) return invalid('a win cannot have an earlier level 6');
+    } else if (levels.includes(6)) {
+      return invalid('a loss cannot contain level 6');
+    }
+    let previous = Infinity;
+    for (const count of counts) {
+      if (count == null) continue;
+      if (count > previous) return invalid('counts must not increase');
+      previous = count;
+    }
+    if (outcome === 'w' && counts[guesses - 1] !== 1) {
+      return invalid('a win must end with one card left');
+    }
+    if (hintMask >> guesses || mistakeMask >> guesses) {
+      return invalid('invalid hint or mistake indices');
+    }
+    const hints = [];
+    const mistakes = [];
+    for (let i = 0; i < guesses; i++) {
+      if (hintMask & (1 << i)) hints.push(i);
+      if (mistakeMask & (1 << i)) mistakes.push(i);
+    }
+    return {
+      status: 'ok',
+      challenge: {
+        day,
+        outcome,
+        guesses,
+        levels,
+        counts,
+        hints,
+        mistakes,
+        bestLevel: Math.max(...levels),
+      },
+    };
+  } catch {
+    return invalid('invalid challenge payload');
+  }
 }
 
 function splitList(raw) {
@@ -46,17 +268,23 @@ function parseIndices(raw, guesses, label) {
  * - `{ status: 'invalid', reason }` for a challenge-looking but broken link;
  * - `{ status: 'ok', challenge }` for a usable challenge.
  *
- * The parser is strict about the fields it reads, but unknown parameters are
- * ignored so a future payload can add data without breaking v1.
+ * The parser is strict about the fields it reads. New links use a packed,
+ * checksummed `?c=` token; the older readable `?v=1&d=…` format is still
+ * accepted so previously shared links keep working.
  */
 export function parseChallenge(query) {
   const raw = String(query ?? '').replace(/^\?/, '');
   if (!raw) return { status: 'none' };
   const params = new URLSearchParams(raw);
+  if (params.has('c') && !params.has('v')) return decodePacked(params.get('c'));
   if (!params.has('v') && !params.has('d')) return { status: 'none' };
+  if (params.get('v') !== LEGACY_CHALLENGE_VERSION) {
+    return invalid('unsupported challenge version');
+  }
+  return parseLegacyChallenge(params);
+}
 
-  if (params.get('v') !== CHALLENGE_VERSION) return invalid('unsupported challenge version');
-
+function parseLegacyChallenge(params) {
   const day = params.get('d') ?? '';
   if (!isDayKey(day)) return invalid('invalid challenge date');
 
@@ -167,22 +395,9 @@ export function buildChallengeResult({
   };
 }
 
-function encodeList(values) {
-  return values.map((value) => (value == null ? '-' : String(value))).join(',');
-}
-
-/** Query string for a challenge result, without the leading `?`. */
+/** Opaque, checksummed query string for a challenge result, without `?`. */
 export function challengeQuery(result) {
-  return [
-    `v=${CHALLENGE_VERSION}`,
-    `d=${result.dayKey}`,
-    `o=${result.outcome}`,
-    `g=${result.guesses}`,
-    `l=${encodeList(result.levels)}`,
-    `c=${encodeList(result.counts)}`,
-    `hi=${result.hints.join(',')}`,
-    `mi=${result.mistakes.join(',')}`,
-  ].join('&');
+  return `c=${bytesToBase64Url(encodePacked(result))}`;
 }
 
 /** Absolute challenge URL. `baseUrl` is the app URL before the hash. */
