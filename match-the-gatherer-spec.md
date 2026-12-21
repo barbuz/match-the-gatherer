@@ -187,10 +187,14 @@ At the end of a **daily** game (win or loss), show a summary that:
 - Converts the continuous score to **six discrete match levels**, labelled as a heat meter — **Cold, Cool, Warm, Hot, Blazing, Matched**: 1 < 0.30, 2 < 0.45, 3 < 0.60, 4 < 0.80, 5 ≥ 0.80. Level 6 is reserved for the answer itself (same oracle id, else same name), so a functional reprint with identical properties still reads 5/6. The feedback card shows the level as a six-block meter plus the tier word (no numeric `N/6`); a lost game's heading reads "Best match: Hot".
 - Renders each guess's level as a **horizontal bar of six emoji blocks**, with one filled block per level and a white empty tail — one row per guess.
 - Draws each row's filled blocks in the **color of that guess's number of still-matching cards** (blue = 1, green ≤ 10, yellow ≤ 100, orange ≤ 1000, red > 1000; dark = unknown) rather than appending a separate square, so the same color scheme as the Hint button's bar is carried by the bar itself. The last row uses the count after all guesses (1 on a win).
-- Is copy-pasteable as a single shareable text block (the emoji bars), in either
-  **Markdown** (default) or **plain text**. The block's header names the day only:
-  in Markdown it is a link to the app, while in plain text the bare URL is
-  appended at the end.
+- Is copy-pasteable as a single shareable text block (the emoji bars) with a
+  **Link** choice beside the normal copy button: **No link**, **Normal link**
+  (the app URL), or **Challenge link** (the date title on the first line as
+  plain text, then a `Can you beat me?` / `Can you do better?` link to the
+  challenge URL on the second). The choice is remembered for future games in
+  `mtg:share-mode`; a fresh install defaults to Normal, or to Challenge when the
+  player arrived from a challenge. The copied markdown and the on-screen header
+  come from the same selected summary.
 - Flags guesses that **go against an earlier clue** (§3): a guess that carries a
   value a previous guess already ruled out, or that lacks a value a previous guess
   established, has its offending property row highlighted on its feedback card,
@@ -204,8 +208,69 @@ At the end of a **daily** game (win or loss), show a summary that:
   (`gatherHints`), so it adds no new information beyond what is already on
   screen; it is derived from the persisted guesses, so it needs no schema change
   and survives a reload.
-- Ends with the URL to the game in plain text; in Markdown the URL lives in the
-  header link.
+- Ends with the URL to the game in plain text; in Markdown a normal link lives
+  in the header link, while a challenge link lives on its own CTA line under the
+  plain date title.
+
+### Challenge links
+
+At the end of a game the player can choose **Challenge link** in the share
+Link selector and copy it with the normal Copy result button. The copied block
+puts `Match the Gatherer <date>` on the first line as plain text, then a
+`Can you beat me?` (or `Can you do better?` after a loss) link on the second,
+followed by the emoji rows. It is a self-contained URL fragment, so no backend
+storage or account is involved:
+
+```text
+#/?c=<token>
+```
+
+- `c` is a compact, bit-packed v1 token: day, outcome, guess count, the used
+  guesses' match levels and pool counts, and `g`-bit hint/mistake masks.
+- Only used guesses are stored. Counts are either fixed-width or per-count
+  varints, chosen per payload: fixed width wins when counts stay high, and
+  varints win when the first count is much larger than the rest.
+- A 16-bit checksum catches accidental corruption. This is obfuscation, not
+  authenticity: a deliberate edit can be re-encoded.
+- The token is base64url, so the payload is opaque at a glance.
+- No guessed card names, hint clauses, target, or device id are included.
+
+When a same-day link is opened, the daily game plays normally. The challenger's
+final result is not shown while playing; their progress appears only through
+the count-bar marker, per-guess match levels, the hint pill and the mistake
+badge. The challenger's position is drawn on the count bar from the start, at
+the same initial count as the player's marker, then follows the player's stage. It is the
+same caret geometry inverted upward inside the track; the player's downward
+caret stays on top when the two overlap. Both move with the same 700 ms ease-out
+animation. A dedicated challenger colour (fuchsia on the night palette, darker
+on the day palette) marks every challenger indicator: the bar caret and legend,
+the hint pill, the feedback label and badge, the result header, and the map
+dot/cell/key. `GuessFeedback` shows the challenger's match
+level beside the player's for the same guess and a `challenger ⚠️` badge beside
+the player's own mistake badge. A `challenger asked for a hint` pill appears
+beside the Hint button when the challenger used a hint before the upcoming
+guess.
+
+At the end, **Challenge result** compares the two games on independent axes:
+guesses (between solves, fewer wins), hints and mistakes (fewer wins). A solve
+beats running out of guesses outright, regardless of hints or mistakes. When
+both solved, each axis gets its own edge, and a side wins only when it is at
+least as good on every scored axis and strictly better on one; a split — better
+guesses but more mistakes, fewer hints but more mistakes — is **No clear
+winner**, never a victory. When both players ran out, **best match is scored as
+a fourth axis**, breaking the tied guesses axis. Best match still cannot
+override hints or mistakes, so a better best match with more mistakes remains
+a split. The count race is context, not a tiebreak. A guess-by-guess table shows both
+players' levels and pool counts plus the hint/mistake badges. The
+**You vs. the world** map also marks the challenger: their hint/mistake cell
+gets a dotted challenger edge and their solve column gets a filled challenger
+dot with a page-coloured halo, with a map-key entry and a readout line when
+that cell is selected. If the player and challenger share a column, the
+challenger dot sits at the bottom and the player's dot stays on top. The
+out-of-guesses key uses the same circular dot as the other key entries. A link
+from another day shows a note and today's puzzle plays normally; a malformed
+link is ignored with a short note. Opening a challenge makes no extra API
+request and reports the player's own result exactly as a normal daily game.
 
 Note: an earlier idea used a per-property emoji grid (one column per property), but this was dropped — it would reveal which properties exist on the target (e.g. a filled power/toughness column would confirm the target is a creature) before the player has actually guessed that. The match level remains a single aggregate: it never lists which properties matched, so a six-block level can be shown even for guesses that got some properties wrong.
 

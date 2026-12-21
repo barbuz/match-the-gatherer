@@ -130,6 +130,69 @@ Pitfalls that make this silently lie:
     never a merge, so it cannot count a player twice. A cell that is still
     empty for the player (a report that never counted, e.g. a `429`) gets a
     note rather than a highlight.
+- **Challenge links** (`lib/game/challenge.js`, `ChallengeResult.svelte`): a concluded result travels in the URL hash as
+  `#/?c=<token>`. The token is a compact bit-packed v1 payload —
+  day, outcome, guess count, the used guesses' levels and counts, and
+  `g`-bit hint/mistake masks — plus a 16-bit checksum, base64url-encoded. Only
+  used guesses are stored. Counts use one of two encodings chosen per payload:
+  a single fixed width when counts stay high, or per-count varints when the
+  first count is much larger than the rest, so an early win or a steep drop is
+  much shorter than a six-guess game (typically 10–30 token chars, 30 at the
+  fixed maximum). The packing keeps links short and makes
+  casual editing non-obvious; the checksum catches accidental corruption, not
+  deliberate forgery. All per-guess fields are mandatory. The payload is
+  card-blind: no guessed names, hint clauses, target or device id.
+  It returns `none` / `ok` / `invalid`; a same-day challenge activates, a
+  different day is a stale note and today's game plays normally.
+  - The challenger's final result is not shown while playing; their progress
+    appears only through the count-bar marker, per-guess match levels, the hint
+    pill and the mistake badge. The count bar is the live race: `barTargetFor()` returns the displayed
+    count **and its guess index**, and `challengeGhost()` places the
+    challenger's marker at their count for that same index. It is present from
+    the start at the shared initial count, then follows the player's stage; once
+    the challenger has no later guesses it freezes at their final count. The
+    marker uses the same caret geometry, inverted upward and tucked inside the
+    track, while the player's downward caret stays on top when they overlap.
+    `HintBar` drives it with the same 700 ms ease-out animation as the player's
+    number, with a you/challenger legend.
+  - A dedicated `--challenger` colour (fuchsia on the night palette, darker on
+    the day palette) is used by every challenger marker: the bar caret and
+    legend, the hint pill, the feedback label and badge, the result header, and
+    the map dot/cell/key. It sits outside the count gradient
+    and is distinct from the blue crowd dots, the dark "you" dot and the red
+    out-of-guesses mark.
+  - `GuessFeedback` shows the challenger's `MatchMeter` beside the player's for
+    the same guess index and a `challenger ⚠️` badge beside the player's own
+    conflict badge. `GameBoard` shows a `challenger asked for a hint` pill beside
+    the Hint button when the challenger's `hi` contains the upcoming guess
+    index.
+  - `ChallengeResult` compares **guesses, hints and mistakes as independent
+    axes**. A solve beats running out of guesses outright, regardless of hints
+    or mistakes. When both solved, each axis has its own edge (You / Challenger
+    / Tie); a side wins only when it is at least as good on every scored axis
+    and strictly better on one, and a split — better guesses but more mistakes,
+    fewer hints but more mistakes — is `No clear winner`, never a victory. When
+    both players ran out, **best match is scored as a fourth axis**, breaking
+    the tied guesses axis. Best match still cannot override hints or mistakes,
+    so a better best match with more mistakes remains a split. Counts are the
+    race visual, not a tiebreaker. The table also has a guess-by-guess view of
+    both players' levels, counts and hint/mistake badges.
+    `ShareSummary` offers a persisted link choice — No link / Normal link /
+    Challenge link — and the normal Copy result button copies the selected form.
+    Challenge mode puts `Match the Gatherer <date>` on the first line as plain
+    text and a `Can you beat me?` (or `Can you do better?` after a loss) link on
+    the second, pointing at the generated challenge URL, with the emoji rows
+    below.
+  - `YouVsWorld` also marks the challenger on the position map: their
+    hint/mistake cell gets a dotted challenger edge and their solve column gets
+    a filled challenger dot with a page-coloured halo. When the player and the
+    challenger share a column, the challenger sits at the bottom and the player's
+    dark dot stays on the top, so the two stay distinct. The map key and readout
+    name the challenger, and the readout reports their result when their cell is
+    selected. The out-of-guesses key uses the same circular dot as the others.
+  - No backend or `/api/stats` change: opening a challenge adds no request, and
+    challenge fields are never sent to the stats sink. Tests live in
+    `tests/challenge.test.js`.
 - The backend owns selection (FNV-1a over the UTC date key, `A-`-filtered name
   list, attempt-seeded rerolls, vintage-legal + non-reprint). `dailySeed.js`
   keeps `utcDateKey` plus the pure hash/index reference covered by tests; the
@@ -471,7 +534,7 @@ Pitfalls that make this silently lie:
   so the spinner is not delayed by it; it is kept imperative rather than derived
   so the submit→count hand-off cannot be reordered by Svelte's scheduling.
   The number itself keeps the previous value until the new one arrives (never
-  `???`). The bar's value comes from the pure `barTarget.js` `barCountFor()`:
+  `???`). The bar's value comes from the pure `barTarget.js` `barTargetFor()`:
   while the current
   guess's count is resolving (or after it failed) it holds the most recent
   *resolved* count, so the bar only ever moves down into the true value — it never
@@ -526,20 +589,26 @@ Pitfalls that make this silently lie:
   mistakes", and `buildShareText` marks each share row ✅ or ⚠️ (a mistake,
   matching the mistake accent on the feedback card)
   before the 🔮 hint marker instead of summarizing mistakes in the header. The
-  header itself carries only the day. The share block is markdown-only:
+  normal header carries only the day. The share block is markdown-only:
   `scoring.js shareSummary()` returns `{ title, url, rows }` as data, and
-  `ShareSummary.svelte` renders it as markup — the header is a real `<a>` to the
-  app while the link is included, one `<p>` per bar row, no box/frame — while `formatShareText()`
+  `ShareSummary.svelte` renders it as markup — the header contains a real `<a>`
+  when a link is selected (the title for a normal link, the CTA for a challenge
+  link), one `<p>` per bar row, no box/frame — while `formatShareText()`
   / `buildShareText()` flatten the same summary to `[title](url)` + rows for the
-  clipboard, so the copied text and the screen can never disagree. The rows are
+  clipboard, so the copied text and the screen can never disagree. A challenge
+  share passes `linkText`: the title stays plain on the first line and the link
+  (`Can you beat me?` / `Can you do better?`) sits on its own second line.
+  The rows are
   `text-align: left` inside a fit-content block that the flex parent centers, so
   the bars share one left edge (a row ending in the 🔮 hint marker would
   otherwise be centred on its own longer width and read as skewed); the block is
-  still centred on the page as a whole. An **Include link** checkbox beside the
-  copy button (checked by default) controls the link in **both** places: it drops
-  the markdown link from the *copied* text — `formatShareText(summary,
-  { includeLink })` then emits the bare `Match the Gatherer <date>` title — and
-  renders the on-screen header as plain text instead of an `<a>`.
+  still centred on the page as a whole. A **Link** selector beside the copy
+  button chooses **No link**, **Normal link** (the app URL) or **Challenge
+  link** (the date title, then a CTA link to the challenge URL). It
+  controls both places: the copied markdown and the on-screen header come from
+  the same selected summary. The choice is persisted in `mtg:share-mode`
+  (`storage/sharePreference.js`) and reused next game; a fresh install defaults
+  to Normal, or to Challenge when the player arrived from a challenge.
 
   The per-guess result is recomputed from the persisted guesses, so
   it needs no storage schema change and works on a reloaded daily game.

@@ -23,6 +23,8 @@
   export let guesses = 0;
   export let hintsUsed = 0;
   export let mistakes = 0;
+  /** The challenger's concluded result, shaped like the player's arguments. */
+  export let challenger = null;
 
   const cellKey = (cell) => `${cell.hi}-${cell.mi}`;
 
@@ -32,6 +34,12 @@
   $: grid = gridFromPositions(stats?.byPosition);
   $: you = positionOf({ outcome, guesses, hintsUsed, mistakes });
   $: youKey = `${you.hi}-${you.mi}`;
+  $: them = challenger ? positionOf(challenger) : null;
+  $: themKey = them ? `${them.hi}-${them.mi}` : null;
+  // A shared column would stack both markers on the same top dot. Put the
+  // challenger at the bottom of that column instead, leaving the player's dot
+  // on the top.
+  $: challengerSharesColumn = Boolean(them && themKey === youKey && them.column === you.column);
   $: selectedKey = picked ?? youKey;
   $: selected = grid.cells.find((cell) => cellKey(cell) === selectedKey) ?? null;
   $: marks = markMode(grid.maxColumn);
@@ -71,13 +79,14 @@
             type="button"
             class="cell"
             class:cell--you={cellKey(cell) === youKey}
+            class:cell--them={themKey && cellKey(cell) === themKey}
             class:cell--sel={cellKey(cell) === selectedKey}
             class:cell--zero={cell.total === 0}
             style={`grid-row:${mi + 3};grid-column:${hi + 3}`}
             aria-pressed={cellKey(cell) === selectedKey}
             aria-label={`${cell.hLabel} hints, ${cell.mLabel} mistakes: ${cell.total} ${
               cell.total === 1 ? 'player' : 'players'
-            }`}
+            }${themKey === cellKey(cell) ? ' · challenger here' : ''}`}
             on:mouseenter={() => (picked = cellKey(cell))}
             on:click={() => (picked = cellKey(cell))}
           >
@@ -107,6 +116,17 @@
                       style={`bottom:${column.value > 0 ? (column.value - 1) * pitch : 0}px`}
                     ></span>
                   {/if}
+                  {#if them && themKey === cellKey(cell) && column.key === them.column}
+                    <span
+                      class="dot dot--them"
+                      style={`bottom:${
+                        challengerSharesColumn ? 0 : column.value > 0 ? (column.value - 1) * pitch : 0
+                      }px`}
+                      role="img"
+                      aria-label="Challenger"
+                      title="Challenger"
+                    ></span>
+                  {/if}
                 </span>
               {/each}
             </span>
@@ -124,13 +144,23 @@
           {selected.total === 1 ? 'player' : 'players'}
         </span>
         {#if outcomeSentence(selected)}<span>{outcomeSentence(selected)}</span>{/if}
+        {#if themKey && selectedKey === themKey}
+          <span class="map-readout__them">
+            <b>Challenger</b> · {challenger.outcome === 'won'
+              ? `solved in ${challenger.guesses}`
+              : 'ran out of guesses'} · {challenger.hintsUsed}
+            {challenger.hintsUsed === 1 ? 'hint' : 'hints'}, {challenger.mistakes}
+            {challenger.mistakes === 1 ? 'mistake' : 'mistakes'}
+          </span>
+        {/if}
       {/if}
     </p>
 
     <p class="map-key">
       <span><i class="dot"></i>other players</span>
       <span><i class="dot dot--me"></i>you</span>
-      <span><i class="unit__bar unit__bar--out"></i>out of guesses</span>
+      {#if themKey}<span class="map-key__them"><i class="dot dot--them"></i>challenger</span>{/if}
+      <span><i class="dot dot--out"></i>out of guesses</span>
     </p>
 
     {#if youMissing}
@@ -233,6 +263,7 @@
     transform: rotate(180deg);
   }
   .cell {
+    position: relative;
     display: block;
     padding: 0.2rem 0.22rem;
     border: 1px solid var(--line);
@@ -243,15 +274,27 @@
     text-align: left;
     cursor: pointer;
   }
-  /* Your cell: a dashed accent edge. The tapped cell: a solid ring. */
+  /* Your cell: a dashed accent edge. The challenger's cell: dotted. The tapped
+     cell: a solid ring. A cell can be both yours and the challenger's. */
   .cell--you {
     border-color: var(--accent);
+    border-style: dashed;
+  }
+  .cell--them {
+    border-color: var(--challenger);
+    border-style: dotted;
+  }
+  .cell--you.cell--them {
     border-style: dashed;
   }
   .cell--sel {
     border-color: var(--accent);
     border-style: solid;
     box-shadow: 0 0 0 2px var(--accent-soft);
+  }
+  .cell--sel.cell--them {
+    border-color: var(--challenger);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--challenger) 28%, transparent);
   }
   .cell--zero {
     opacity: 0.7;
@@ -302,6 +345,13 @@
     z-index: 2;
     background: var(--fg);
   }
+  /* A filled challenger-coloured dot with a page-coloured halo, so it reads
+     against the blue crowd dots and the dark "you" dot. */
+  .dot--them {
+    z-index: 3;
+    background: var(--challenger);
+    box-shadow: 0 0 0 1px var(--bg);
+  }
 
   .map-readout {
     display: flex;
@@ -318,6 +368,9 @@
     color: var(--fg);
     font-weight: 600;
   }
+  .map-readout__them b {
+    color: var(--challenger);
+  }
   .map-key {
     display: flex;
     flex-wrap: wrap;
@@ -333,10 +386,7 @@
     align-items: center;
     gap: 0.28rem;
   }
-  .map-key .unit__bar {
-    position: static;
-    width: var(--mark-dot);
-    height: calc(var(--mark-dot) * 2);
-    transform: none;
+  .map-key__them {
+    color: var(--challenger);
   }
 </style>

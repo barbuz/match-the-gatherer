@@ -21,6 +21,8 @@
   export let guessesLeft = null;
   /** Total guess budget, used to scale the remaining-count emphasis. */
   export let maxGuesses = null;
+  /** Challenger's marker: { count, index, finished } or null. */
+  export let ghost = null;
 
   // Gradient stops are static for a given scale; compute once.
   const stops = gradientStops();
@@ -44,51 +46,96 @@
   let shown = 0;
   let pos = 0;
   let ready = false;
-  let rafId = null;
+  // The challenger's marker follows the same 700 ms ease-out as the player's
+  // number, so the two markers move together instead of one snapping.
+  let ghostTarget = null;
+  let ghostAnimated = null;
+  let ghostShown = null;
+
+  const playerAnimation = animation((value) => {
+    animated = value;
+    shown = value;
+  });
+  const ghostAnimation = animation((value) => {
+    ghostAnimated = value;
+    ghostShown = value;
+  });
 
   // Restart the count animation whenever the target changes.
-  $: if (target != null) animateTo(target);
+  $: if (target != null) {
+    ready = true;
+    animateTo(target);
+  }
+  $: if (ghost?.count != null && ghost.count !== ghostTarget) {
+    ghostTarget = ghost.count;
+    animateGhostTo(ghost.count);
+  } else if (ghost?.count == null) {
+    resetGhost();
+  }
 
   // Slide the pointer proportionally to the animated value so its movement and
   // the digits stay in lockstep (the caret follows the number, not a jump).
   $: if (ready) pos = logPosition(shown);
+  $: ghostPos = ghostShown != null ? logPosition(ghostShown) : null;
+
+  function animation(set) {
+    let id = null;
+    return {
+      run(from, to) {
+        if (id) cancelAnimationFrame(id);
+        const start = performance.now();
+        const step = (now) => {
+          if (from === to) {
+            set(to);
+            id = null;
+            return;
+          }
+          const t = Math.min(1, (now - start) / 700);
+          const eased = 1 - Math.pow(1 - t, 3); // easeOutCubic
+          set(t === 1 ? to : Math.round(from + (to - from) * eased));
+          id = t < 1 ? requestAnimationFrame(step) : null;
+        };
+        // Paint the starting value immediately (no flash of 0), then ease.
+        set(from);
+        id = requestAnimationFrame(step);
+      },
+      stop() {
+        if (id) cancelAnimationFrame(id);
+        id = null;
+      },
+    };
+  }
 
   function animateTo(to) {
-    if (rafId) cancelAnimationFrame(rafId);
-    const from = animated == null ? to : animated;
-    const start = performance.now();
-    const duration = 700;
-    ready = true;
-    const step = (now) => {
-      if (from === to) {
-        shown = to;
-        animated = to;
-        rafId = null;
-        return;
-      }
-      const t = Math.min(1, (now - start) / duration);
-      const eased = 1 - Math.pow(1 - t, 3); // easeOutCubic
-      animated = Math.round(from + (to - from) * eased);
-      shown = animated;
-      if (t < 1) rafId = requestAnimationFrame(step);
-      else {
-        animated = to;
-        shown = to;
-        rafId = null;
-      }
-    };
-    // Paint the starting value immediately (no flash of 0), then ease.
-    shown = from;
-    animated = from;
-    rafId = requestAnimationFrame(step);
+    playerAnimation.run(animated ?? to, to);
+  }
+
+  function animateGhostTo(to) {
+    ghostAnimation.run(ghostAnimated ?? to, to);
+  }
+
+  function resetGhost() {
+    ghostAnimation.stop();
+    ghostTarget = null;
+    ghostAnimated = null;
+    ghostShown = null;
   }
 
   onDestroy(() => {
-    if (rafId) cancelAnimationFrame(rafId);
+    playerAnimation.stop();
+    ghostAnimation.stop();
   });
 
   $: value = ready ? shown.toLocaleString() : '…';
   $: valueColor = ready ? countColor(shown) : 'var(--muted)';
+  $: ghostWhen = ghost
+    ? ghost.index < 0
+      ? 'at the start'
+      : `after guess ${ghost.index + 1}`
+    : '';
+  $: ghostTitle = ghost
+    ? `Challenger: ${ghost.count.toLocaleString()} possible cards ${ghostWhen}${ghost.finished ? ' (finished)' : ''}`
+    : '';
 </script>
 
 <div class="hintbar-wrap">
@@ -96,6 +143,18 @@
     <span class="label">Possible cards:</span>
     <div class="bar">
       <div class="track" style={`background: ${gradient}`}></div>
+      {#if ghostPos != null}
+        <div
+          class="ghost"
+          class:ghost--finished={ghost.finished}
+          style={`left: ${(ghostPos * 100).toFixed(3)}%`}
+          role="img"
+          title={ghostTitle}
+          aria-label={ghostTitle}
+        >
+          <span class="ghost__caret" aria-hidden="true"></span>
+        </div>
+      {/if}
       {#if ready}
         <div class="pointer" style={`left: ${(pos * 100).toFixed(3)}%`} title={`${shown.toLocaleString()} matching cards`}>
           <span class="caret" aria-hidden="true"></span>
@@ -113,6 +172,14 @@
       {/if}
     </div>
   </div>
+  {#if ghostPos != null}
+    <p class="legend">
+      <span class="legend__item"><i class="legend__caret legend__caret--you"></i>you</span>
+      <span class="legend__item legend__item--challenger"
+        ><i class="legend__caret legend__caret--challenger"></i>challenger</span
+      >
+    </p>
+  {/if}
   {#if guessesLeft != null}
     <p class="remaining">
       <span
@@ -179,6 +246,7 @@
   .pointer {
     position: absolute;
     top: 0;
+    z-index: 2;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -187,6 +255,59 @@
        short easing so tiny frame jitter does not read as a stutter. */
     transition: left 0.12s linear;
     white-space: nowrap;
+  }
+  /* Challenger's marker: the same caret geometry, inverted upward and tucked
+     inside the track. It sits under the player's downward caret so ours stays
+     on top when their counts meet. Its position uses the same eased animation
+     as the player's number. */
+  .ghost {
+    position: absolute;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: flex-end;
+    height: 0.55rem;
+    transform: translateX(-50%);
+    transition: left 0.12s linear;
+    pointer-events: none;
+  }
+  .ghost__caret {
+    display: block;
+    width: 0;
+    height: 0;
+    border-left: 0.46rem solid transparent;
+    border-right: 0.46rem solid transparent;
+    border-bottom: 0.5rem solid var(--challenger);
+    filter: drop-shadow(0 0 1px var(--bg));
+  }
+  .legend {
+    display: flex;
+    justify-content: center;
+    gap: 0.75rem;
+    margin: 0.3rem 0 0;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+  }
+  .legend__item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.28rem;
+  }
+  .legend__caret {
+    display: inline-block;
+    width: 0;
+    height: 0;
+    border-left: 0.28rem solid transparent;
+    border-right: 0.28rem solid transparent;
+    border-top: 0.34rem solid var(--fg);
+  }
+  .legend__item--challenger {
+    color: var(--challenger);
+  }
+  .legend__caret--challenger {
+    border-top: 0;
+    border-bottom: 0.34rem solid var(--challenger);
   }
   .caret {
     width: 0;

@@ -10,6 +10,10 @@
   export let targetCard = null;
   /** Clues from earlier guesses this guess contradicts (see consistency.js). */
   export let conflicts = [];
+  /** Challenge comparison for this guess index, when a challenge is active. */
+  export let challengerActive = false;
+  export let challengerLevel = null;
+  export let challengerMistake = false;
 
   $: conflictRows = new Set(conflicts.map((c) => c.row).filter(Boolean));
   // The tokens/values that connect this guess to an earlier clue, per row:
@@ -37,9 +41,29 @@
         role="img"
         aria-label="Contradicts an earlier clue"
         title="This guess contradicts an earlier clue"
-      >⚠️</span>{/if}
+      >⚠️</span>{/if}{#if challengerMistake}<span
+        class="challenger-badge"
+        role="img"
+        aria-label="Your challenger made a mistake on this guess"
+        title="Your challenger made a mistake on this guess"
+      >challenger ⚠️</span>{/if}
     </h3>
-    <MatchMeter level={score.level} />
+    <div class="match-pair">
+      <span class="match-side">
+        <span class="match-label">you</span>
+        <MatchMeter level={score.level} />
+      </span>
+      {#if challengerActive}
+        <span class="match-side match-side--challenger">
+          <span class="match-label">challenger</span>
+          {#if challengerLevel != null}
+            <MatchMeter level={challengerLevel} />
+          {:else}
+            <span class="match-none">—</span>
+          {/if}
+        </span>
+      {/if}
+    </div>
   </div>
   <div class="lines">
     {#each entry.results as r (r.key)}
@@ -131,9 +155,51 @@
   }
   .card-header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.4rem 0.5rem;
     margin-bottom: 0.4rem;
+  }
+  .match-pair {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.35rem 0.7rem;
+    margin-left: auto;
+  }
+  .match-side {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+  .match-label {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.55rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .match-side--challenger .match-label {
+    color: var(--challenger);
+  }
+  .match-none {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+  }
+  .challenger-badge {
+    display: inline-block;
+    margin-left: 0.3rem;
+    padding: 0 0.3rem;
+    border: 1px dashed var(--challenger);
+    border-radius: 999px;
+    color: var(--challenger);
+    font-family: var(--font-mono);
+    font-size: 0.55rem;
+    font-weight: 500;
+    vertical-align: 0.1em;
+    white-space: nowrap;
   }
   .card-name {
     flex: 1;

@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { barCountFor } from '../src/lib/game/barTarget.js';
+import { barTargetFor } from '../src/lib/game/barTarget.js';
+
+const barCountFor = (args) => barTargetFor(args).count;
 
 const base = { hintCounts: {}, status: 'playing', revealCount: null, initialCount: 35136 };
 
@@ -73,5 +75,29 @@ describe('barCountFor', () => {
     expect(
       barCountFor({ ...base, status: 'lost', guesses: [{}], revealCount: null }),
     ).toBe(35136);
+  });
+});
+
+describe('barTargetFor index', () => {
+  it('reports the guess index the displayed count belongs to', () => {
+    expect(
+      barTargetFor({ ...base, guesses: [{}, {}], hintCounts: { 0: 12, 1: 5 } }),
+    ).toEqual({ count: 5, index: 1 });
+  });
+
+  it('holds the earlier index while the latest count is unresolved', () => {
+    expect(
+      barTargetFor({ ...base, guesses: [{}, {}], hintCounts: { 0: 12 } }),
+    ).toEqual({ count: 12, index: 0 });
+  });
+
+  it('uses the last guess index on a win', () => {
+    expect(
+      barTargetFor({ ...base, status: 'won', guesses: [{}, {}, {}], hintCounts: {} }),
+    ).toEqual({ count: 1, index: 2 });
+  });
+
+  it('has no index before the first guess', () => {
+    expect(barTargetFor({ ...base, guesses: [] })).toEqual({ count: 35136, index: -1 });
   });
 });
