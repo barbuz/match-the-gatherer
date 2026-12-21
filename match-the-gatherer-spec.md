@@ -225,19 +225,14 @@ storage or account is involved:
 #/?c=<token>
 ```
 
-- The `/challenge` hash route is still accepted for old links, but new
-  challenge links use the hash query directly.
-
-- `c` is a compact, bit-packed v3 token: day, outcome, guess count, the used
+- `c` is a compact, bit-packed v1 token: day, outcome, guess count, the used
   guesses' match levels and pool counts, and `g`-bit hint/mistake masks.
 - Only used guesses are stored. Counts are either fixed-width or per-count
   varints, chosen per payload: fixed width wins when counts stay high, and
   varints win when the first count is much larger than the rest.
 - A 16-bit checksum catches accidental corruption. This is obfuscation, not
   authenticity: a deliberate edit can be re-encoded.
-- The token is base64url, so the old readable fields are no longer exposed.
-  The parser still accepts the legacy `v=1&d=…` query for previously shared
-  links.
+- The token is base64url, so the payload is opaque at a glance.
 - No guessed card names, hint clauses, target, or device id are included.
 
 When a same-day link is opened, the daily game plays normally. The challenger's

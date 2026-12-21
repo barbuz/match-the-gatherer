@@ -131,7 +131,7 @@ Pitfalls that make this silently lie:
     empty for the player (a report that never counted, e.g. a `429`) gets a
     note rather than a highlight.
 - **Challenge links** (`lib/game/challenge.js`, `ChallengeResult.svelte`): a concluded result travels in the URL hash as
-  `#/?c=<token>` (the `/challenge` route remains an alias for old links). The token is a compact bit-packed v3 payload —
+  `#/?c=<token>`. The token is a compact bit-packed v1 payload —
   day, outcome, guess count, the used guesses' levels and counts, and
   `g`-bit hint/mistake masks — plus a 16-bit checksum, base64url-encoded. Only
   used guesses are stored. Counts use one of two encodings chosen per payload:
@@ -142,10 +142,8 @@ Pitfalls that make this silently lie:
   casual editing non-obvious; the checksum catches accidental corruption, not
   deliberate forgery. All per-guess fields are mandatory. The payload is
   card-blind: no guessed names, hint clauses, target or device id.
-  `parseChallenge()` also accepts the legacy readable `v=1&d=…` query so old
-  links keep working. It returns `none` / `ok` / `invalid`; a same-day
-  challenge activates, a different day is a stale note and today's game plays
-  normally.
+  It returns `none` / `ok` / `invalid`; a same-day challenge activates, a
+  different day is a stale note and today's game plays normally.
   - The challenger's final result is not shown while playing; their progress
     appears only through the count-bar marker, per-guess match levels, the hint
     pill and the mistake badge. The count bar is the live race: `barTargetFor()` returns the displayed

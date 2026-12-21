@@ -374,20 +374,20 @@ describe('buildShareText', () => {
   it('puts a linkText on its own line under a plain title', () => {
     const text = formatShareText({
       title: 'Match the Gatherer 2026-08-26',
-      url: 'https://example.com/#/challenge?v=1',
+      url: 'https://example.com/#/?c=abc',
       rows: ['row'],
       linkText: 'Can you beat me?',
     });
     expect(text.split('\n')).toEqual([
       'Match the Gatherer 2026-08-26',
-      '[Can you beat me?](https://example.com/#/challenge?v=1)',
+      '[Can you beat me?](https://example.com/#/?c=abc)',
       'row',
     ]);
     expect(
       formatShareText(
         {
           title: 'Match the Gatherer 2026-08-26',
-          url: 'https://example.com/#/challenge?v=1',
+          url: 'https://example.com/#/?c=abc',
           rows: ['row'],
           linkText: 'Can you beat me?',
         },

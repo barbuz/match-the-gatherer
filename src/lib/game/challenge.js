@@ -13,10 +13,7 @@ import { MAX_GUESSES } from './gameState.js';
 import { analyzeGuesses } from './consistency.js';
 import { scoreGuess } from './scoring.js';
 
-export const CHALLENGE_VERSION = '3';
-
-const LEGACY_CHALLENGE_VERSION = '1';
-const PACKED_VERSION = Number(CHALLENGE_VERSION);
+const PACKED_VERSION = 1;
 const COUNT_WIDTH_BITS = 4;
 const COUNT_MODE_FIXED = 0;
 const COUNT_MODE_VARINT = 1;
@@ -321,107 +318,18 @@ function decodePacked(token) {
   }
 }
 
-function splitList(raw) {
-  if (raw == null) return null;
-  return raw === '' ? [] : raw.split(',');
-}
-
-function parseIndices(raw, guesses, label) {
-  const parts = splitList(raw);
-  if (!parts) return null;
-  const values = parts.map(Number);
-  if (values.some((n) => !Number.isInteger(n) || n < 0 || n >= guesses)) return null;
-  if (new Set(values).size !== values.length) return null;
-  return values.sort((a, b) => a - b);
-}
-
 /**
- * Parse the challenge query string (`v=1&d=…`, without the leading `?`).
+ * Parse the challenge query string (`c=<token>`, without the leading `?`).
  *
  * Returns:
- * - `{ status: 'none' }` when the query has no challenge fields;
- * - `{ status: 'invalid', reason }` for a challenge-looking but broken link;
+ * - `{ status: 'none' }` when the query has no `c` parameter;
+ * - `{ status: 'invalid', reason }` for a malformed token;
  * - `{ status: 'ok', challenge }` for a usable challenge.
- *
- * The parser is strict about the fields it reads. New links use a packed,
- * checksummed `?c=` token; the older readable `?v=1&d=…` format is still
- * accepted so previously shared links keep working.
  */
 export function parseChallenge(query) {
   const raw = String(query ?? '').replace(/^\?/, '');
-  if (!raw) return { status: 'none' };
-  const params = new URLSearchParams(raw);
-  if (params.has('c') && !params.has('v')) return decodePacked(params.get('c'));
-  if (!params.has('v') && !params.has('d')) return { status: 'none' };
-  if (params.get('v') !== LEGACY_CHALLENGE_VERSION) {
-    return invalid('unsupported challenge version');
-  }
-  return parseLegacyChallenge(params);
-}
-
-function parseLegacyChallenge(params) {
-  const day = params.get('d') ?? '';
-  if (!isDayKey(day)) return invalid('invalid challenge date');
-
-  const outcome = params.get('o');
-  if (outcome !== 'w' && outcome !== 'l') return invalid('invalid outcome');
-
-  const guesses = Number(params.get('g'));
-  if (!Number.isInteger(guesses) || guesses < 1 || guesses > MAX_GUESSES) {
-    return invalid('invalid guess count');
-  }
-  if (outcome === 'l' && guesses !== MAX_GUESSES) {
-    return invalid('a loss must use every guess');
-  }
-
-  const levelParts = splitList(params.get('l'));
-  if (!levelParts || levelParts.length !== guesses) return invalid('invalid levels');
-  const levels = levelParts.map(Number);
-  if (levels.some((n) => !Number.isInteger(n) || n < 1 || n > 6)) {
-    return invalid('invalid levels');
-  }
-  if (outcome === 'w') {
-    if (levels[guesses - 1] !== 6) return invalid('a win must end at level 6');
-    if (levels.slice(0, -1).includes(6)) return invalid('a win cannot have an earlier level 6');
-  } else if (levels.includes(6)) {
-    return invalid('a loss cannot contain level 6');
-  }
-
-  const countParts = splitList(params.get('c'));
-  if (!countParts || countParts.length !== guesses) return invalid('invalid counts');
-  const counts = countParts.map((part) => (part === '-' ? null : Number(part)));
-  if (counts.some((n) => n !== null && (!Number.isInteger(n) || n < 0))) {
-    return invalid('invalid counts');
-  }
-  let previous = Infinity;
-  for (const count of counts) {
-    if (count == null) continue;
-    if (count > previous) return invalid('counts must not increase');
-    previous = count;
-  }
-  if (outcome === 'w' && counts[guesses - 1] !== 1) {
-    return invalid('a win must end with one card left');
-  }
-
-  if (!params.has('hi') || !params.has('mi')) return invalid('missing hint or mistake indices');
-  const hints = parseIndices(params.get('hi'), guesses, 'hints');
-  if (!hints) return invalid('invalid hint indices');
-  const mistakes = parseIndices(params.get('mi'), guesses, 'mistakes');
-  if (!mistakes) return invalid('invalid mistake indices');
-
-  return {
-    status: 'ok',
-    challenge: {
-      day,
-      outcome,
-      guesses,
-      levels,
-      counts,
-      hints,
-      mistakes,
-      bestLevel: Math.max(...levels),
-    },
-  };
+  const token = new URLSearchParams(raw).get('c');
+  return token ? decodePacked(token) : { status: 'none' };
 }
 
 /** Build the challenge payload from a concluded game. */
