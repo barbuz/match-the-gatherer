@@ -450,6 +450,17 @@ describe('share helpers', () => {
   });
 });
 
+describe('challenge invalid copy', () => {
+  it('calls a bad challenge link malformed, not incomplete', () => {
+    const board = readFileSync(
+      new URL('../src/lib/components/GameBoard.svelte', import.meta.url),
+      'utf8'
+    );
+    expect(board).toContain('looks malformed');
+    expect(board).not.toContain('looks incomplete');
+  });
+});
+
 describe('ChallengeResult markup', () => {
   it('scores best match only when both players ran out of guesses', () => {
     const component = readFileSync(

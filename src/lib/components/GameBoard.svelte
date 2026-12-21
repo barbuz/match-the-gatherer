@@ -394,7 +394,7 @@
       </p>
     {:else if challengeInvalid}
       <p class="challenge-note">
-        This challenge link looks incomplete — playing today's puzzle without it.
+        This challenge link looks malformed — playing today's puzzle without it.
       </p>
     {/if}
 
