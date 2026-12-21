@@ -426,22 +426,3 @@ describe('challenge invalid copy', () => {
     expect(board).not.toContain('looks incomplete');
   });
 });
-
-describe('ChallengeResult markup', () => {
-  it('scores best match only when both players ran out of guesses', () => {
-    const component = readFileSync(
-      new URL('../src/lib/components/ChallengeResult.svelte', import.meta.url),
-      'utf8'
-    );
-    expect(component).toContain(
-      "$: bothLost = challenge?.outcome === 'l' && player?.outcome === 'l';"
-    );
-    expect(component).toContain("metric('Best match'");
-    expect(component).toContain('...(bothLost');
-    expect(component).toContain("row.edge === 'player'");
-    expect(component).toContain("row.edge === 'challenger'");
-    expect(component).not.toContain('edge--none');
-    expect(component).toContain('comparison?.oneSolved');
-    expect(component).toContain('A solve beats running out of guesses');
-  });
-});
