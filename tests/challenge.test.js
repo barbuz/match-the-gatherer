@@ -5,8 +5,6 @@ import {
   buildChallengeUrl,
   challengeCta,
   challengeGhost,
-  challengeInvite,
-  challengeInviteLine,
   challengeQuery,
   compareChallenge,
   parseChallenge,
@@ -403,17 +401,9 @@ describe('buildChallengeResult', () => {
 });
 
 describe('share helpers', () => {
-  it('builds a CTA, an invite line and appends the URL', () => {
+  it('builds a CTA from the outcome', () => {
     expect(challengeCta(winResult)).toBe('Can you beat me?');
     expect(challengeCta(lossResult)).toBe('Can you do better?');
-
-    const line = challengeInviteLine(winResult);
-    expect(line).toContain('Can you beat me?');
-    expect(line).not.toContain('https://');
-    expect(challengeInvite(winResult, 'https://example.test/#/?c=x')).toBe(
-      `${line} https://example.test/#/?c=x`
-    );
-    expect(challengeInviteLine(lossResult)).toContain('Can you do better?');
   });
 
   it('keeps the app path in the challenge URL', () => {
@@ -446,10 +436,10 @@ describe('ChallengeResult markup', () => {
     expect(component).toContain(
       "$: bothLost = challenge?.outcome === 'l' && player?.outcome === 'l';"
     );
-    expect(component).toContain('{#if bothLost}');
-    expect(component).toContain('<td>Best match</td>');
-    expect(component).toContain("axes.bestMatch === 'player'");
-    expect(component).toContain("axes.bestMatch === 'challenger'");
+    expect(component).toContain("metric('Best match'");
+    expect(component).toContain('...(bothLost');
+    expect(component).toContain("row.edge === 'player'");
+    expect(component).toContain("row.edge === 'challenger'");
     expect(component).not.toContain('edge--none');
     expect(component).toContain('comparison?.oneSolved');
     expect(component).toContain('A solve beats running out of guesses');

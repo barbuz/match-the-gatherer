@@ -534,7 +534,7 @@ Pitfalls that make this silently lie:
   so the spinner is not delayed by it; it is kept imperative rather than derived
   so the submit→count hand-off cannot be reordered by Svelte's scheduling.
   The number itself keeps the previous value until the new one arrives (never
-  `???`). The bar's value comes from the pure `barTarget.js` `barCountFor()`:
+  `???`). The bar's value comes from the pure `barTarget.js` `barTargetFor()`:
   while the current
   guess's count is resolving (or after it failed) it holds the most recent
   *resolved* count, so the bar only ever moves down into the true value — it never

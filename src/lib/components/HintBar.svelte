@@ -46,16 +46,26 @@
   let shown = 0;
   let pos = 0;
   let ready = false;
-  let rafId = null;
   // The challenger's marker follows the same 700 ms ease-out as the player's
   // number, so the two markers move together instead of one snapping.
   let ghostTarget = null;
   let ghostAnimated = null;
   let ghostShown = null;
-  let ghostRafId = null;
+
+  const playerAnimation = animation((value) => {
+    animated = value;
+    shown = value;
+  });
+  const ghostAnimation = animation((value) => {
+    ghostAnimated = value;
+    ghostShown = value;
+  });
 
   // Restart the count animation whenever the target changes.
-  $: if (target != null) animateTo(target);
+  $: if (target != null) {
+    ready = true;
+    animateTo(target);
+  }
   $: if (ghost?.count != null && ghost.count !== ghostTarget) {
     ghostTarget = ghost.count;
     animateGhostTo(ghost.count);
@@ -68,75 +78,52 @@
   $: if (ready) pos = logPosition(shown);
   $: ghostPos = ghostShown != null ? logPosition(ghostShown) : null;
 
-  function animateTo(to) {
-    if (rafId) cancelAnimationFrame(rafId);
-    const from = animated == null ? to : animated;
-    const start = performance.now();
-    const duration = 700;
-    ready = true;
-    const step = (now) => {
-      if (from === to) {
-        shown = to;
-        animated = to;
-        rafId = null;
-        return;
-      }
-      const t = Math.min(1, (now - start) / duration);
-      const eased = 1 - Math.pow(1 - t, 3); // easeOutCubic
-      animated = Math.round(from + (to - from) * eased);
-      shown = animated;
-      if (t < 1) rafId = requestAnimationFrame(step);
-      else {
-        animated = to;
-        shown = to;
-        rafId = null;
-      }
+  function animation(set) {
+    let id = null;
+    return {
+      run(from, to) {
+        if (id) cancelAnimationFrame(id);
+        const start = performance.now();
+        const step = (now) => {
+          if (from === to) {
+            set(to);
+            id = null;
+            return;
+          }
+          const t = Math.min(1, (now - start) / 700);
+          const eased = 1 - Math.pow(1 - t, 3); // easeOutCubic
+          set(t === 1 ? to : Math.round(from + (to - from) * eased));
+          id = t < 1 ? requestAnimationFrame(step) : null;
+        };
+        // Paint the starting value immediately (no flash of 0), then ease.
+        set(from);
+        id = requestAnimationFrame(step);
+      },
+      stop() {
+        if (id) cancelAnimationFrame(id);
+        id = null;
+      },
     };
-    // Paint the starting value immediately (no flash of 0), then ease.
-    shown = from;
-    animated = from;
-    rafId = requestAnimationFrame(step);
+  }
+
+  function animateTo(to) {
+    playerAnimation.run(animated ?? to, to);
   }
 
   function animateGhostTo(to) {
-    if (ghostRafId) cancelAnimationFrame(ghostRafId);
-    const from = ghostAnimated == null ? to : ghostAnimated;
-    const start = performance.now();
-    const duration = 700;
-    const step = (now) => {
-      if (from === to) {
-        ghostShown = to;
-        ghostAnimated = to;
-        ghostRafId = null;
-        return;
-      }
-      const t = Math.min(1, (now - start) / duration);
-      const eased = 1 - Math.pow(1 - t, 3); // easeOutCubic, same as the number
-      ghostAnimated = Math.round(from + (to - from) * eased);
-      ghostShown = ghostAnimated;
-      if (t < 1) ghostRafId = requestAnimationFrame(step);
-      else {
-        ghostAnimated = to;
-        ghostShown = to;
-        ghostRafId = null;
-      }
-    };
-    ghostShown = from;
-    ghostAnimated = from;
-    ghostRafId = requestAnimationFrame(step);
+    ghostAnimation.run(ghostAnimated ?? to, to);
   }
 
   function resetGhost() {
-    if (ghostRafId) cancelAnimationFrame(ghostRafId);
-    ghostRafId = null;
+    ghostAnimation.stop();
     ghostTarget = null;
     ghostAnimated = null;
     ghostShown = null;
   }
 
   onDestroy(() => {
-    if (rafId) cancelAnimationFrame(rafId);
-    if (ghostRafId) cancelAnimationFrame(ghostRafId);
+    playerAnimation.stop();
+    ghostAnimation.stop();
   });
 
   $: value = ready ? shown.toLocaleString() : '…';

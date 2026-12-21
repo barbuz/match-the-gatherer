@@ -51,18 +51,12 @@
     challengeResult && typeof location !== 'undefined'
       ? buildChallengeUrl(location.href.split('#')[0], challengeResult)
       : '';
-  $: shareHeader =
-    shareMode === 'challenge' && challengeUrl
-      ? {
-          title: summary.title,
-          url: challengeUrl,
-          linkText: challengeCta(challengeResult),
-        }
-      : {
-          title: summary.title,
-          url: shareMode === 'normal' ? summary.url : '',
-          linkText: null,
-        };
+  $: challengeLink = shareMode === 'challenge' && challengeUrl ? challengeUrl : '';
+  $: shareHeader = {
+    title: summary.title,
+    url: challengeLink || (shareMode === 'normal' ? summary.url : ''),
+    linkText: challengeLink ? challengeCta(challengeResult) : null,
+  };
   // The copied text and the rendered header come from the same summary, so the
   // selected link is the only difference between the three modes.
   $: shareText = formatShareText(
@@ -70,21 +64,17 @@
     { includeLink: Boolean(shareHeader.url) },
   );
 
-  async function copyText(text) {
+  async function copy() {
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(shareText);
     } catch {
       const ta = document.createElement('textarea');
-      ta.value = text;
+      ta.value = shareText;
       document.body.appendChild(ta);
       ta.select();
       document.execCommand('copy');
       document.body.removeChild(ta);
     }
-  }
-
-  async function copy() {
-    await copyText(shareText);
     copied = true;
     setTimeout(() => (copied = false), 1500);
   }

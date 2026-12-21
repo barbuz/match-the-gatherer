@@ -66,12 +66,8 @@
   // state so tapping the brand link (`#/`) does not silently drop the challenge.
   let challenge = null;
   let challengeState = { status: 'none' };
-  $: if (challengeQuery) {
-    const parsed = parseChallenge(challengeQuery);
-    challengeState = parsed;
-    if (parsed.status === 'ok') challenge = parsed.challenge;
-    else if (parsed.status === 'invalid') challenge = null;
-  }
+  $: if (challengeQuery) challengeState = parseChallenge(challengeQuery);
+  $: challenge = challengeState.status === 'ok' ? challengeState.challenge : null;
   // The button's link and count are built from the same cumulative hint list,
   // so the number shown always matches the set the link opens.
   $: baseHints = revealHints(reveal);
@@ -242,14 +238,9 @@
 
   // Challenge state. Only a same-day challenge participates; a link from
   // another day is shown as a note and the daily game plays normally.
-  $: challengeActive = Boolean(challenge && dayKey && challenge.day === dayKey);
-  $: challengeStale =
-    Boolean(challengeQuery) &&
-    challengeState.status === 'ok' &&
-    Boolean(challenge) &&
-    Boolean(dayKey) &&
-    challenge.day !== dayKey;
-  $: challengeInvalid = Boolean(challengeQuery) && challengeState.status === 'invalid';
+  $: challengeActive = Boolean(challenge && challenge.day === dayKey);
+  $: challengeStale = challengeState.status === 'ok' && !challengeActive;
+  $: challengeInvalid = challengeState.status === 'invalid';
   $: challengerLevels = challengeActive ? challenge.levels : [];
   $: challengerMistakes = new Set(challengeActive ? challenge.mistakes : []);
   $: challengerHints = new Set(challengeActive ? challenge.hints : []);

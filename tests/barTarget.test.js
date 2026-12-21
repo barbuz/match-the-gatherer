@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { barCountFor, barTargetFor } from '../src/lib/game/barTarget.js';
+import { barTargetFor } from '../src/lib/game/barTarget.js';
+
+const barCountFor = (args) => barTargetFor(args).count;
 
 const base = { hintCounts: {}, status: 'playing', revealCount: null, initialCount: 35136 };
 

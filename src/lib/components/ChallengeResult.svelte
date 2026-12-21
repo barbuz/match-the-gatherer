@@ -50,6 +50,19 @@
       mistake: result.mistakes.includes(index),
     };
   }
+
+  const metric = (label, you, them, edge) => ({ label, you, them, edge });
+  $: metricRows =
+    challenge && player
+      ? [
+          metric('Guesses', displayGuesses(player), displayGuesses(challenge), axes.guesses),
+          ...(bothLost
+            ? [metric('Best match', displayBest(player), displayBest(challenge), axes.bestMatch)]
+            : []),
+          metric('Hints', player.hints.length, challenge.hints.length, axes.hints),
+          metric('Mistakes', player.mistakes.length, challenge.mistakes.length, axes.mistakes),
+        ]
+      : [];
 </script>
 
 {#if challenge && player && comparison}
@@ -63,44 +76,20 @@
         <tr><th></th><th>You</th><th class="them">Challenger</th><th>Edge</th></tr>
       </thead>
       <tbody>
-        <tr>
-          <td>Guesses</td>
-          <td class:better={axes.guesses === 'player'}>{displayGuesses(player)}</td>
-          <td class="them" class:better={axes.guesses === 'challenger'}>{displayGuesses(challenge)}</td>
-          <td class="edge" class:edge--player={axes.guesses === 'player'} class:edge--challenger={axes.guesses === 'challenger'}>
-            {edgeLabel(axes.guesses)}
-          </td>
-        </tr>
-        {#if bothLost}
+        {#each metricRows as row}
           <tr>
-            <td>Best match</td>
-            <td class:better={axes.bestMatch === 'player'}>{displayBest(player)}</td>
-            <td class="them" class:better={axes.bestMatch === 'challenger'}>{displayBest(challenge)}</td>
+            <td>{row.label}</td>
+            <td class:better={row.edge === 'player'}>{row.you}</td>
+            <td class="them" class:better={row.edge === 'challenger'}>{row.them}</td>
             <td
               class="edge"
-              class:edge--player={axes.bestMatch === 'player'}
-              class:edge--challenger={axes.bestMatch === 'challenger'}
+              class:edge--player={row.edge === 'player'}
+              class:edge--challenger={row.edge === 'challenger'}
             >
-              {edgeLabel(axes.bestMatch)}
+              {edgeLabel(row.edge)}
             </td>
           </tr>
-        {/if}
-        <tr>
-          <td>Hints</td>
-          <td class:better={axes.hints === 'player'}>{player.hints.length}</td>
-          <td class="them" class:better={axes.hints === 'challenger'}>{challenge.hints.length}</td>
-          <td class="edge" class:edge--player={axes.hints === 'player'} class:edge--challenger={axes.hints === 'challenger'}>
-            {edgeLabel(axes.hints)}
-          </td>
-        </tr>
-        <tr>
-          <td>Mistakes</td>
-          <td class:better={axes.mistakes === 'player'}>{player.mistakes.length}</td>
-          <td class="them" class:better={axes.mistakes === 'challenger'}>{challenge.mistakes.length}</td>
-          <td class="edge" class:edge--player={axes.mistakes === 'player'} class:edge--challenger={axes.mistakes === 'challenger'}>
-            {edgeLabel(axes.mistakes)}
-          </td>
-        </tr>
+        {/each}
       </tbody>
     </table>
     <p class="axis-note">

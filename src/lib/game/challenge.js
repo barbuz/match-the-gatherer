@@ -20,7 +20,6 @@ const COUNT_MODE_VARINT = 1;
 const COUNT_MAX = (1 << 16) - 2;
 const DAY_MS = 86400000;
 const DAY_EPOCH = Date.UTC(2020, 0, 1);
-const BASE64URL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 
 const invalid = (reason) => ({ status: 'invalid', reason });
 
@@ -136,36 +135,20 @@ function readVarint(reader) {
 }
 
 function bytesToBase64Url(bytes) {
-  let out = '';
-  for (let i = 0; i < bytes.length; i += 3) {
-    const b0 = bytes[i];
-    const b1 = bytes[i + 1];
-    const b2 = bytes[i + 2];
-    out += BASE64URL[b0 >> 2];
-    out += BASE64URL[((b0 & 3) << 4) | ((b1 ?? 0) >> 4)];
-    if (b1 != null) out += BASE64URL[((b1 & 15) << 2) | ((b2 ?? 0) >> 6)];
-    if (b2 != null) out += BASE64URL[b2 & 63];
-  }
-  return out;
+  return btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
 }
 
 function base64UrlToBytes(text) {
   if (!/^[A-Za-z0-9_-]+$/.test(text) || text.length % 4 === 1) return null;
-  const bytes = [];
-  let acc = 0;
-  let bits = 0;
-  for (const char of text) {
-    const value = BASE64URL.indexOf(char);
-    if (value < 0) return null;
-    acc = (acc << 6) | value;
-    bits += 6;
-    while (bits >= 8) {
-      bits -= 8;
-      bytes.push((acc >> bits) & 0xff);
-      acc &= (1 << bits) - 1;
-    }
+  try {
+    const binary = atob(text.replace(/-/g, '+').replace(/_/g, '/'));
+    return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  } catch {
+    return null;
   }
-  return bits === 0 || acc === 0 ? bytes : null;
 }
 
 function encodePacked(result) {
@@ -394,24 +377,6 @@ export function challengeCta(result) {
   return result.outcome === 'w' ? 'Can you beat me?' : 'Can you do better?';
 }
 
-/** The invite sentence without the URL, usable as a share header. */
-export function challengeInviteLine(result) {
-  const hints = result.hints?.length ?? 0;
-  const hintText = hints ? ` (${hints} ${hints === 1 ? 'hint' : 'hints'})` : '';
-  const line =
-    result.outcome === 'w'
-      ? `I solved Match the Gatherer ${result.dayKey} in ${result.guesses} ${
-          result.guesses === 1 ? 'guess' : 'guesses'
-        }${hintText}`
-      : `I ran out of guesses on Match the Gatherer ${result.dayKey}${hintText}`;
-  return `${line}. ${challengeCta(result)}`;
-}
-
-/** Copy-pasteable invite for the challenge URL. */
-export function challengeInvite(result, url) {
-  return `${challengeInviteLine(result)} ${url}`;
-}
-
 /**
  * The challenger's marker on the count bar. It is pinned to the same displayed
  * guess index as the player's pointer; once the challenger has no later guesses
@@ -447,16 +412,10 @@ function listWords(words) {
   return `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
 }
 
-function compareLower(playerValue, challengerValue) {
-  if (playerValue < challengerValue) return 'player';
-  if (playerValue > challengerValue) return 'challenger';
-  return 'tie';
-}
-
-function compareHigher(playerValue, challengerValue) {
-  if (playerValue > challengerValue) return 'player';
-  if (playerValue < challengerValue) return 'challenger';
-  return 'tie';
+function compareValues(playerValue, challengerValue, higher = false) {
+  if (playerValue === challengerValue) return 'tie';
+  const playerWins = higher ? playerValue > challengerValue : playerValue < challengerValue;
+  return playerWins ? 'player' : 'challenger';
 }
 
 function compareGuesses(challenger, player) {
@@ -464,7 +423,7 @@ function compareGuesses(challenger, player) {
   const playerSolved = player.outcome === 'w';
   if (playerSolved !== challengerSolved) return playerSolved ? 'player' : 'challenger';
   if (!playerSolved) return 'tie';
-  return compareLower(player.guesses, challenger.guesses);
+  return compareValues(player.guesses, challenger.guesses);
 }
 
 function axisWinners(axes, winner) {
@@ -515,10 +474,12 @@ export function compareChallenge(challenger, player) {
   const axes = {
     guesses: compareGuesses(challenger, player),
     ...(bothLost
-      ? { bestMatch: compareHigher(player.bestLevel ?? 0, challenger.bestLevel ?? 0) }
+      ? {
+          bestMatch: compareValues(player.bestLevel ?? 0, challenger.bestLevel ?? 0, true),
+        }
       : {}),
-    hints: compareLower(player.hints.length, challenger.hints.length),
-    mistakes: compareLower(player.mistakes.length, challenger.mistakes.length),
+    hints: compareValues(player.hints.length, challenger.hints.length),
+    mistakes: compareValues(player.mistakes.length, challenger.mistakes.length),
   };
   if (oneSolved) {
     const winner = playerSolved ? 'player' : 'challenger';

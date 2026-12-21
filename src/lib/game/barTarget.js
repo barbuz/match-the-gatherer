@@ -41,8 +41,3 @@ export function barTargetFor({ guesses, hintCounts, status, revealCount, initial
   if (revealCount != null) return { count: revealCount, index: n - 1 };
   return { count: initialCount || null, index: -1 };
 }
-
-/** @param {object} args see `barTargetFor` */
-export function barCountFor(args) {
-  return barTargetFor(args).count;
-}
