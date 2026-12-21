@@ -371,6 +371,31 @@ describe('buildShareText', () => {
     expect(formatShareText(summary)).toBe(buildShareText(args));
   });
 
+  it('puts a linkText on its own line under a plain title', () => {
+    const text = formatShareText({
+      title: 'Match the Gatherer 2026-08-26',
+      url: 'https://example.com/#/challenge?v=1',
+      rows: ['row'],
+      linkText: 'Can you beat me?',
+    });
+    expect(text.split('\n')).toEqual([
+      'Match the Gatherer 2026-08-26',
+      '[Can you beat me?](https://example.com/#/challenge?v=1)',
+      'row',
+    ]);
+    expect(
+      formatShareText(
+        {
+          title: 'Match the Gatherer 2026-08-26',
+          url: 'https://example.com/#/challenge?v=1',
+          rows: ['row'],
+          linkText: 'Can you beat me?',
+        },
+        { includeLink: false },
+      ),
+    ).toBe('Match the Gatherer 2026-08-26\nrow');
+  });
+
   it('drops the link when includeLink is off', () => {
     const args = {
       dayKey: '2026-08-26',
@@ -502,10 +527,14 @@ describe('buildShareText with the pre-revealed clue', () => {
     // Markdown is the only form: no format toggle to switch away from the link.
     expect(component).not.toContain('plaintext');
     expect(component).not.toContain('aria-pressed');
-    // The header is an anchor (while the link is included), not a
-    // `[title](url)` string inside a <pre>.
-    expect(component).toContain('{#if summary.url && includeLink}');
-    expect(component).toContain('<a href={summary.url}>{summary.title}</a>');
+    // The header is an anchor (while a link is selected), not a
+    // `[title](url)` string inside a <pre>. A challenge share puts the date on
+    // a plain first line and the CTA link on the second.
+    expect(component).toContain('{#if shareHeader.linkText && shareHeader.url}');
+    expect(component).toContain('<span class="share-title">{shareHeader.title}</span>');
+    expect(component).toContain('<a class="share-cta" href={shareHeader.url}>{shareHeader.linkText}</a>');
+    expect(component).toContain('{:else if shareHeader.url}');
+    expect(component).toContain('<a href={shareHeader.url}>{shareHeader.title}</a>');
     expect(component).not.toContain('<pre');
     // Centered and unframed.
     expect(component).toMatch(/\.share \{[^}]*text-align: center/);
@@ -513,9 +542,15 @@ describe('buildShareText with the pre-revealed clue', () => {
     // The bars are aligned as one block (a hint marker must not skew its row),
     // while the block itself stays centered by the flex parent.
     expect(component).toMatch(/\.share-rows \{[^}]*text-align: left/);
-    // "Include link" checkbox beside the copy button, checked by default.
-    expect(component).toContain('let includeLink = true');
-    expect(component).toContain('bind:checked={includeLink}');
-    expect(component).toContain('formatShareText(summary, { includeLink })');
+    // One persisted link selector beside the normal copy button; no second
+    // challenge button.
+    expect(component).toContain("readShareMode(challengeActive ? 'challenge' : 'normal')");
+    expect(component).toContain('bind:value={shareMode}');
+    expect(component).toContain('value="none"');
+    expect(component).toContain('value="normal"');
+    expect(component).toContain('value="challenge"');
+    expect(component).toContain('formatShareText(');
+    expect(component).not.toContain('Challenge someone');
+    expect(component).not.toContain('Challenge back');
   });
 });

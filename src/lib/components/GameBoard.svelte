@@ -17,7 +17,13 @@
   import { endgameMessage } from '../game/endgame.js';
   import { revealHints } from '../game/reveal.js';
   import { levelLabel, scoreGuess } from '../game/scoring.js';
-  import { barCountFor } from '../game/barTarget.js';
+  import { barTargetFor } from '../game/barTarget.js';
+  import {
+    buildChallengeResult,
+    challengeGhost,
+    compareChallenge,
+    parseChallenge,
+  } from '../game/challenge.js';
   import GuessInput from './GuessInput.svelte';
   import GuessFeedback from './GuessFeedback.svelte';
   import CardTimeline from './CardTimeline.svelte';
@@ -27,8 +33,11 @@
   import HintButton from './HintButton.svelte';
   import HintBar from './HintBar.svelte';
   import RevealClue from './RevealClue.svelte';
+  import ChallengeResult from './ChallengeResult.svelte';
   import StatsSummary from './StatsSummary.svelte';
   import StreakMeter from './StreakMeter.svelte';
+
+  export let challengeQuery = '';
 
   let phase = 'loading'; // 'loading' | 'ready' | 'error'
   let error = '';
@@ -53,6 +62,16 @@
   let preGuessToken = null;
   let countedIndex = -1;
   let setupToken = 0;
+  // A challenge arrives in the URL hash. Keep the last valid one in component
+  // state so tapping the brand link (`#/`) does not silently drop the challenge.
+  let challenge = null;
+  let challengeState = { status: 'none' };
+  $: if (challengeQuery) {
+    const parsed = parseChallenge(challengeQuery);
+    challengeState = parsed;
+    if (parsed.status === 'ok') challenge = parsed.challenge;
+    else if (parsed.status === 'invalid') challenge = null;
+  }
   // The button's link and count are built from the same cumulative hint list,
   // so the number shown always matches the set the link opens.
   $: baseHints = revealHints(reveal);
@@ -66,9 +85,9 @@
       ? gatherHints(state.guesses, baseHints)
       : null;
   $: revealCount = finalCountsResolved ? finalCountValue : null;
-  // The bar's value (see `barTarget.js`): the latest resolved count, holding the
-  // previous resolved value (never an unrelated fallback) while one resolves.
-  $: barCount = barCountFor({
+  // The bar's value and the guess index it describes (see `barTarget.js`). The
+  // index lets the challenge ghost compare the same stage as the player.
+  $: barTarget = barTargetFor({
     guesses: state.guesses,
     hintCounts: state.hintCounts,
     status: state.status,
@@ -77,6 +96,7 @@
     // daily clue already narrowed the field (counted below).
     initialCount: preGuessCount ?? names.length,
   });
+  $: barCount = barTarget.count;
 
   // What the footer's report link carries. The target stays out until the game
   // ends: a mid-game report must not read as a peek at the answer.
@@ -220,6 +240,52 @@
     maxGuesses: MAX_GUESSES,
   });
 
+  // Challenge state. Only a same-day challenge participates; a link from
+  // another day is shown as a note and the daily game plays normally.
+  $: challengeActive = Boolean(challenge && dayKey && challenge.day === dayKey);
+  $: challengeStale =
+    Boolean(challengeQuery) &&
+    challengeState.status === 'ok' &&
+    Boolean(challenge) &&
+    Boolean(dayKey) &&
+    challenge.day !== dayKey;
+  $: challengeInvalid = Boolean(challengeQuery) && challengeState.status === 'invalid';
+  $: challengerLevels = challengeActive ? challenge.levels : [];
+  $: challengerMistakes = new Set(challengeActive ? challenge.mistakes : []);
+  $: challengerHints = new Set(challengeActive ? challenge.hints : []);
+  $: challengerHintNow =
+    challengeActive && state.status === 'playing' && challengerHints.has(state.guesses.length);
+  $: playerResult =
+    state.status !== 'playing'
+      ? buildChallengeResult({
+          dayKey,
+          status: state.status,
+          guesses: state.guesses,
+          hintCounts: state.hintCounts,
+          hintsUsed: state.hintsUsed,
+          targetCard,
+          baseHints,
+          revealCount,
+          conflictsByGuess,
+        })
+      : null;
+  $: challengeComparison =
+    challengeActive && playerResult ? compareChallenge(challenge, playerResult) : null;
+  // The map only renders after the game, so the challenger's own position can
+  // be reduced to the same shape `positionOf()` already uses for the player.
+  $: challengerForMap =
+    challengeActive && state.status !== 'playing'
+      ? {
+          outcome: challenge.outcome === 'w' ? 'won' : 'lost',
+          guesses: challenge.guesses,
+          hintsUsed: challenge.hints.length,
+          mistakes: challenge.mistakes.length,
+        }
+      : null;
+  $: ghostMarker = challengeActive
+    ? challengeGhost(challenge, barTarget.index, preGuessCount ?? names.length)
+    : null;
+
   onMount(() => {
     setup();
     return () => unsubscribe?.();
@@ -322,6 +388,15 @@
       <span class="hint__label">daily puzzle</span>
       <span class="hint__date">{dayKey} (UTC)</span>
     </p>
+    {#if challengeStale}
+      <p class="challenge-note">
+        That challenge is for the {challenge.day} puzzle — today's card is different.
+      </p>
+    {:else if challengeInvalid}
+      <p class="challenge-note">
+        This challenge link looks incomplete — playing today's puzzle without it.
+      </p>
+    {/if}
 
     {#if gameOverVisible}
       <div class="game-over">
@@ -362,6 +437,13 @@
           {revealCount}
           {targetCard}
           {baseHints}
+          challengeResult={playerResult}
+          challengeActive={challengeActive}
+        />
+        <ChallengeResult
+          challenge={challengeActive ? challenge : null}
+          player={playerResult}
+          comparison={challengeComparison}
         />
         <YouVsWorld
           stats={state.communityStats}
@@ -369,6 +451,7 @@
           guesses={state.guesses.length}
           hintsUsed={state.hintsUsed?.length ?? 0}
           mistakes={mistakeCount}
+          challenger={challengerForMap}
         />
         <div class="daily-meta">
           <StatsSummary />
@@ -385,6 +468,11 @@
       />
       <div class="hint-row">
         <HintButton disabled={gameOver || !hintLink.url} on:press={onHintPress} />
+        {#if challengerHintNow}
+          <span class="challenger-hint" title="Your challenger asked for a hint before this guess">
+            challenger asked for a hint
+          </span>
+        {/if}
       </div>
       {#if hintLink.warning}
         <p class="hint-warning" role="status">{hintLink.warning}</p>
@@ -395,6 +483,7 @@
         pending={countPending}
         guessesLeft={remaining}
         maxGuesses={MAX_GUESSES}
+        ghost={ghostMarker}
       />
       {#if submitError}
         <p class="error-msg">{submitError}</p>
@@ -404,8 +493,15 @@
     <CardTimeline guesses={state.guesses} targetReleasedAt={targetCard?.released_at ?? null} />
 
     <div class="feedback-list">
-      {#each [...state.guesses].map((entry, i) => ({ entry, conflicts: conflictsByGuess[i] ?? [] })).reverse() as item (item.entry.card.name)}
-        <GuessFeedback entry={item.entry} {targetCard} conflicts={item.conflicts} />
+      {#each [...state.guesses].map((entry, i) => ({ entry, index: i, conflicts: conflictsByGuess[i] ?? [] })).reverse() as item (item.entry.card.name)}
+        <GuessFeedback
+          entry={item.entry}
+          {targetCard}
+          conflicts={item.conflicts}
+          challengerActive={challengeActive}
+          challengerLevel={challengerLevels[item.index] ?? null}
+          challengerMistake={challengerMistakes.has(item.index)}
+        />
       {/each}
     </div>
   {/if}
@@ -436,8 +532,26 @@
   }
   .hint-row {
     display: flex;
+    align-items: center;
     justify-content: center;
+    gap: 0.45rem;
     margin: 0.75rem 0 0.25rem;
+    flex-wrap: wrap;
+  }
+  .challenger-hint {
+    padding: 0 0.45rem;
+    border: 1px dashed var(--challenger);
+    border-radius: 999px;
+    color: var(--challenger);
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    line-height: 1.55;
+  }
+  .challenge-note {
+    margin: 0.25rem 0 0;
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.75rem;
   }
   .status {
     text-align: center;

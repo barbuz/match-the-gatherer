@@ -359,9 +359,18 @@ export function shareSummary({
 
 /** Copy-pasteable form of a `shareSummary` result: header, then one emoji-bar
  * row per guess. The header links the app as markdown unless `includeLink` is
- * off, in which case it is the bare title. */
-export function formatShareText({ title, url, rows }, { includeLink = true } = {}) {
-  const header = includeLink && url ? `[${title}](${url})` : title;
+ * off, in which case it is the bare title. A `linkText` puts the link on its
+ * own second line under a plain title (the challenge share). */
+export function formatShareText(
+  { title, url, rows, linkText = null },
+  { includeLink = true } = {},
+) {
+  const header =
+    includeLink && url
+      ? linkText
+        ? `${title}\n[${linkText}](${url})`
+        : `[${title}](${url})`
+      : title;
   return [header, ...rows].join('\n');
 }
 

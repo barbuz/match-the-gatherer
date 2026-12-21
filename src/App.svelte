@@ -12,6 +12,7 @@
   const routes = {
     '/': DailyGame,
     '/daily': DailyGame,
+    '/challenge': DailyGame,
     '*': DailyGame,
   };
 </script>

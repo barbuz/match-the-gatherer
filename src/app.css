@@ -25,6 +25,14 @@
   --bad-bg: color-mix(in srgb, var(--danger) 16%, var(--surface));
   --bad-fg: color-mix(in srgb, var(--danger) 78%, var(--text));
   --warn-fg: color-mix(in srgb, var(--warning) 82%, var(--text));
+  /* One colour for every challenger marker. Fuchsia is outside the count
+     gradient and distinct from the blue crowd dots, the dark "you" dot and
+     the red out-of-guesses mark. */
+  --challenger: #e879f9;
+}
+
+.face--leo {
+  --challenger: #a21caf;
 }
 
 :root[data-theme='dark'] {
