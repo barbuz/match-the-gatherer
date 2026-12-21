@@ -133,10 +133,12 @@ Pitfalls that make this silently lie:
 - **Challenge links** (`lib/game/challenge.js`, `ChallengeResult.svelte`): a concluded result travels in the URL hash as
   `#/challenge?c=<token>`. The token is a compact bit-packed v3 payload —
   day, outcome, guess count, the used guesses' levels and counts, and
-  hint/mistake masks — plus a 16-bit checksum, base64url-encoded. Only used
-  guesses are stored, and counts use a per-payload width prefix, so an early
-  win or a low count is much shorter than a six-guess game (typically 12–24
-  token chars, 30 at the fixed maximum). The packing keeps links short and makes
+  `g`-bit hint/mistake masks — plus a 16-bit checksum, base64url-encoded. Only
+  used guesses are stored. Counts use one of two encodings chosen per payload:
+  a single fixed width when counts stay high, or per-count varints when the
+  first count is much larger than the rest, so an early win or a steep drop is
+  much shorter than a six-guess game (typically 10–30 token chars, 30 at the
+  fixed maximum). The packing keeps links short and makes
   casual editing non-obvious; the checksum catches accidental corruption, not
   deliberate forgery. All per-guess fields are mandatory. The payload is
   card-blind: no guessed names, hint clauses, target or device id.

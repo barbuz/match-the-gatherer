@@ -109,6 +109,34 @@ describe('parseChallenge', () => {
     expect(raw).not.toContain('________');
   });
 
+  it('uses per-count varints when the first count is much larger', () => {
+    const highThenLow = {
+      ...lossResult,
+      counts: [35000, 100, 50, 20, 10, 1],
+    };
+    const allHigh = {
+      ...lossResult,
+      counts: [35000, 34000, 33000, 32000, 31000, 30000],
+    };
+    expect(query(highThenLow).length).toBeLessThan(query(allHigh).length);
+    expect(parseChallenge(query(highThenLow)).challenge.counts).toEqual(highThenLow.counts);
+  });
+
+  it('round-trips hints and mistakes on a short game', () => {
+    const shortGame = {
+      ...winResult,
+      guesses: 2,
+      levels: [4, 6],
+      counts: [500, 1],
+      hints: [0],
+      mistakes: [1],
+    };
+    const parsed = parseChallenge(query(shortGame));
+    expect(parsed.status).toBe('ok');
+    expect(parsed.challenge.hints).toEqual([0]);
+    expect(parsed.challenge.mistakes).toEqual([1]);
+  });
+
   it('makes early wins shorter than full-length games', () => {
     const earlyWin = {
       ...winResult,
@@ -165,7 +193,14 @@ describe('parseChallenge', () => {
   });
 
   it('rejects a loss that did not use every guess', () => {
-    const shortLoss = { ...lossResult, guesses: 5, levels: [1, 2, 3, 4, 5], counts: [9, 8, 7, 6, 5] };
+    const shortLoss = {
+      ...lossResult,
+      guesses: 5,
+      levels: [1, 2, 3, 4, 5],
+      counts: [9, 8, 7, 6, 5],
+      hints: [],
+      mistakes: [],
+    };
     expect(parseChallenge(query(shortLoss)).status).toBe('invalid');
   });
 

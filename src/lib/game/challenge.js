@@ -19,6 +19,8 @@ export const CHALLENGE_PATH = '/challenge';
 const LEGACY_CHALLENGE_VERSION = '1';
 const PACKED_VERSION = Number(CHALLENGE_VERSION);
 const COUNT_WIDTH_BITS = 4;
+const COUNT_MODE_FIXED = 0;
+const COUNT_MODE_VARINT = 1;
 const COUNT_MAX = (1 << 16) - 2;
 const DAY_MS = 86400000;
 const DAY_EPOCH = Date.UTC(2020, 0, 1);
@@ -105,6 +107,38 @@ class BitReader {
   }
 }
 
+function varintBytes(value) {
+  let length = 1;
+  while (value >= 0x80) {
+    value = Math.floor(value / 0x80);
+    length++;
+  }
+  return length;
+}
+
+function writeVarint(writer, value) {
+  do {
+    let byte = value % 0x80;
+    value = Math.floor(value / 0x80);
+    if (value) byte |= 0x80;
+    writer.write(byte, 8);
+  } while (value);
+}
+
+function readVarint(reader) {
+  let value = 0;
+  let shift = 0;
+  for (let length = 1; ; length++) {
+    const byte = reader.read(8);
+    if (length > 3 || (length > 1 && byte === 0)) {
+      throw new Error('invalid count varint');
+    }
+    value += (byte & 0x7f) * 2 ** shift;
+    if (!(byte & 0x80)) return value;
+    shift += 7;
+  }
+}
+
 function bytesToBase64Url(bytes) {
   let out = '';
   for (let i = 0; i < bytes.length; i += 3) {
@@ -163,23 +197,39 @@ function encodePacked(result) {
     maxCount = Math.max(maxCount, count);
   }
   const width = countWidth(maxCount);
-  const nullCount = (1 << width) - 1;
+  const fixedBits = COUNT_WIDTH_BITS + width * counts.length;
+  const varintBits = counts.reduce(
+    (bits, count) => bits + 8 * varintBytes(count == null ? 0 : count + 1),
+    0
+  );
+  const countMode = varintBits < fixedBits ? COUNT_MODE_VARINT : COUNT_MODE_FIXED;
   const writer = new BitWriter();
   writer.write(PACKED_VERSION, 8);
   writer.write(day, 16);
   writer.write(result.outcome === 'w' ? 1 : 0, 1);
   writer.write(result.guesses, 3);
   for (const level of levels) writer.write(level, 3);
-  writer.write(width - 1, COUNT_WIDTH_BITS);
-  for (const count of counts) writer.write(count == null ? nullCount : count, width);
+  writer.write(countMode, 1);
+  if (countMode === COUNT_MODE_FIXED) {
+    const nullCount = (1 << width) - 1;
+    writer.write(width - 1, COUNT_WIDTH_BITS);
+    for (const count of counts) writer.write(count == null ? nullCount : count, width);
+  } else {
+    for (const count of counts) writeVarint(writer, count == null ? 0 : count + 1);
+  }
+  for (const index of [...hints, ...mistakes]) {
+    if (!Number.isInteger(index) || index < 0 || index >= result.guesses) {
+      throw new Error('invalid hint or mistake index');
+    }
+  }
   let hintMask = 0;
   let mistakeMask = 0;
-  for (let i = 0; i < MAX_GUESSES; i++) {
+  for (let i = 0; i < result.guesses; i++) {
     if (hints.has(i)) hintMask |= 1 << i;
     if (mistakes.has(i)) mistakeMask |= 1 << i;
   }
-  writer.write(hintMask, 6);
-  writer.write(mistakeMask, 6);
+  writer.write(hintMask, result.guesses);
+  writer.write(mistakeMask, result.guesses);
   const body = writer.finish();
   const sum = checksum(body);
   return Uint8Array.from([...body, (sum >> 8) & 0xff, sum & 0xff]);
@@ -187,7 +237,7 @@ function encodePacked(result) {
 
 function decodePacked(token) {
   const bytes = base64UrlToBytes(token);
-  if (!bytes || bytes.length < 8 || bytes.length > 22) {
+  if (!bytes || bytes.length < 7 || bytes.length > 22) {
     return invalid('invalid challenge payload');
   }
   const body = bytes.slice(0, -2);
@@ -206,15 +256,29 @@ function decodePacked(token) {
     }
     const levels = Array.from({ length: guesses }, () => reader.read(3));
     if (levels.some((n) => n < 1 || n > 6)) return invalid('invalid levels');
-    const width = reader.read(COUNT_WIDTH_BITS) + 1;
-    if (width < 1 || width > 16) return invalid('invalid challenge payload');
-    const nullCount = (1 << width) - 1;
-    const counts = Array.from({ length: guesses }, () => {
-      const count = reader.read(width);
-      return count === nullCount ? null : count;
-    });
-    const hintMask = reader.read(6);
-    const mistakeMask = reader.read(6);
+    const countMode = reader.read(1);
+    let counts;
+    if (countMode === COUNT_MODE_FIXED) {
+      const width = reader.read(COUNT_WIDTH_BITS) + 1;
+      if (width < 1 || width > 16) return invalid('invalid challenge payload');
+      const nullCount = (1 << width) - 1;
+      counts = Array.from({ length: guesses }, () => {
+        const count = reader.read(width);
+        return count === nullCount ? null : count;
+      });
+    } else if (countMode === COUNT_MODE_VARINT) {
+      counts = Array.from({ length: guesses }, () => {
+        const raw = readVarint(reader);
+        if (raw === 0) return null;
+        const count = raw - 1;
+        if (count > COUNT_MAX) throw new Error('invalid card count');
+        return count;
+      });
+    } else {
+      return invalid('invalid challenge payload');
+    }
+    const hintMask = reader.read(guesses);
+    const mistakeMask = reader.read(guesses);
     const padding = reader.remaining;
     if (padding >= 8 || (padding > 0 && reader.read(padding) !== 0)) {
       return invalid('invalid challenge payload');
@@ -233,9 +297,6 @@ function decodePacked(token) {
     }
     if (outcome === 'w' && counts[guesses - 1] !== 1) {
       return invalid('a win must end with one card left');
-    }
-    if (hintMask >> guesses || mistakeMask >> guesses) {
-      return invalid('invalid hint or mistake indices');
     }
     const hints = [];
     const mistakes = [];

@@ -226,9 +226,10 @@ storage or account is involved:
 ```
 
 - `c` is a compact, bit-packed v3 token: day, outcome, guess count, the used
-  guesses' match levels and pool counts, and hint/mistake masks.
-- Only used guesses are stored. Counts carry a per-payload width prefix, so
-  early wins and low counts produce shorter tokens.
+  guesses' match levels and pool counts, and `g`-bit hint/mistake masks.
+- Only used guesses are stored. Counts are either fixed-width or per-count
+  varints, chosen per payload: fixed width wins when counts stay high, and
+  varints win when the first count is much larger than the rest.
 - A 16-bit checksum catches accidental corruption. This is obfuscation, not
   authenticity: a deliberate edit can be re-encoded.
 - The token is base64url, so the old readable fields are no longer exposed.
