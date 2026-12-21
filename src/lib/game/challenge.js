@@ -13,15 +13,13 @@ import { MAX_GUESSES } from './gameState.js';
 import { analyzeGuesses } from './consistency.js';
 import { scoreGuess } from './scoring.js';
 
-export const CHALLENGE_VERSION = '2';
+export const CHALLENGE_VERSION = '3';
 export const CHALLENGE_PATH = '/challenge';
 
 const LEGACY_CHALLENGE_VERSION = '1';
 const PACKED_VERSION = Number(CHALLENGE_VERSION);
-const COUNT_BITS = 17;
-const COUNT_NULL = (1 << COUNT_BITS) - 1;
-const COUNT_MAX = COUNT_NULL - 1;
-const PACKED_BYTES = 22;
+const COUNT_WIDTH_BITS = 4;
+const COUNT_MAX = (1 << 16) - 2;
 const DAY_MS = 86400000;
 const DAY_EPOCH = Date.UTC(2020, 0, 1);
 const BASE64URL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
@@ -43,6 +41,12 @@ function dayIndex(day) {
 function dayFromIndex(index) {
   const date = new Date(DAY_EPOCH + index * DAY_MS);
   return Number.isNaN(date.getTime()) ? null : date.toISOString().slice(0, 10);
+}
+
+function countWidth(max) {
+  let width = 1;
+  while ((1 << width) - 1 <= max) width++;
+  return width;
 }
 
 function checksum(bytes) {
@@ -143,23 +147,31 @@ function encodePacked(result) {
   if (!Number.isInteger(result.guesses) || result.guesses < 1 || result.guesses > MAX_GUESSES) {
     throw new Error('invalid guess count');
   }
-  const levels = result.levels ?? [];
-  const counts = result.counts ?? [];
+  const levels = (result.levels ?? []).slice(0, result.guesses);
+  const counts = (result.counts ?? []).slice(0, result.guesses);
   const hints = new Set(result.hints ?? []);
   const mistakes = new Set(result.mistakes ?? []);
+  if (levels.some((level) => !Number.isInteger(level) || level < 1 || level > 6)) {
+    throw new Error('invalid match level');
+  }
+  let maxCount = 0;
+  for (const count of counts) {
+    if (count == null) continue;
+    if (!Number.isInteger(count) || count < 0 || count > COUNT_MAX) {
+      throw new Error('invalid card count');
+    }
+    maxCount = Math.max(maxCount, count);
+  }
+  const width = countWidth(maxCount);
+  const nullCount = (1 << width) - 1;
   const writer = new BitWriter();
   writer.write(PACKED_VERSION, 8);
   writer.write(day, 16);
   writer.write(result.outcome === 'w' ? 1 : 0, 1);
   writer.write(result.guesses, 3);
-  for (let i = 0; i < MAX_GUESSES; i++) writer.write(levels[i] ?? 0, 3);
-  for (let i = 0; i < MAX_GUESSES; i++) {
-    const count = counts[i];
-    if (count != null && (!Number.isInteger(count) || count < 0 || count > COUNT_MAX)) {
-      throw new Error('invalid card count');
-    }
-    writer.write(count == null ? COUNT_NULL : count, COUNT_BITS);
-  }
+  for (const level of levels) writer.write(level, 3);
+  writer.write(width - 1, COUNT_WIDTH_BITS);
+  for (const count of counts) writer.write(count == null ? nullCount : count, width);
   let hintMask = 0;
   let mistakeMask = 0;
   for (let i = 0; i < MAX_GUESSES; i++) {
@@ -175,9 +187,11 @@ function encodePacked(result) {
 
 function decodePacked(token) {
   const bytes = base64UrlToBytes(token);
-  if (!bytes || bytes.length !== PACKED_BYTES) return invalid('invalid challenge payload');
+  if (!bytes || bytes.length < 8 || bytes.length > 22) {
+    return invalid('invalid challenge payload');
+  }
   const body = bytes.slice(0, -2);
-  const expected = (bytes[PACKED_BYTES - 2] << 8) | bytes[PACKED_BYTES - 1];
+  const expected = (bytes[bytes.length - 2] << 8) | bytes[bytes.length - 1];
   if (expected !== checksum(body)) return invalid('challenge checksum mismatch');
   try {
     const reader = new BitReader(body);
@@ -190,20 +204,21 @@ function decodePacked(token) {
     if (outcome === 'l' && guesses !== MAX_GUESSES) {
       return invalid('a loss must use every guess');
     }
-    const allLevels = Array.from({ length: MAX_GUESSES }, () => reader.read(3));
-    const allCounts = Array.from({ length: MAX_GUESSES }, () => {
-      const count = reader.read(COUNT_BITS);
-      return count === COUNT_NULL ? null : count;
+    const levels = Array.from({ length: guesses }, () => reader.read(3));
+    if (levels.some((n) => n < 1 || n > 6)) return invalid('invalid levels');
+    const width = reader.read(COUNT_WIDTH_BITS) + 1;
+    if (width < 1 || width > 16) return invalid('invalid challenge payload');
+    const nullCount = (1 << width) - 1;
+    const counts = Array.from({ length: guesses }, () => {
+      const count = reader.read(width);
+      return count === nullCount ? null : count;
     });
     const hintMask = reader.read(6);
     const mistakeMask = reader.read(6);
-    if (reader.remaining !== 0) return invalid('invalid challenge payload');
-    for (let i = guesses; i < MAX_GUESSES; i++) {
-      if (allLevels[i] !== 0 || allCounts[i] != null) return invalid('invalid challenge padding');
+    const padding = reader.remaining;
+    if (padding >= 8 || (padding > 0 && reader.read(padding) !== 0)) {
+      return invalid('invalid challenge payload');
     }
-    const levels = allLevels.slice(0, guesses);
-    const counts = allCounts.slice(0, guesses);
-    if (levels.some((n) => n < 1 || n > 6)) return invalid('invalid levels');
     if (outcome === 'w') {
       if (levels[guesses - 1] !== 6) return invalid('a win must end at level 6');
       if (levels.slice(0, -1).includes(6)) return invalid('a win cannot have an earlier level 6');

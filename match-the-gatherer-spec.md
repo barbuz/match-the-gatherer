@@ -225,8 +225,10 @@ storage or account is involved:
 #/challenge?c=<token>
 ```
 
-- `c` is a compact, bit-packed v2 token: day, outcome, guess count, per-guess
-  match levels, per-guess pool counts, and hint/mistake masks.
+- `c` is a compact, bit-packed v3 token: day, outcome, guess count, the used
+  guesses' match levels and pool counts, and hint/mistake masks.
+- Only used guesses are stored. Counts carry a per-payload width prefix, so
+  early wins and low counts produce shorter tokens.
 - A 16-bit checksum catches accidental corruption. This is obfuscation, not
   authenticity: a deliberate edit can be re-encoded.
 - The token is base64url, so the old readable fields are no longer exposed.

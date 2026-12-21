@@ -94,11 +94,32 @@ describe('parseChallenge', () => {
     expect(parsed.challenge.counts).toEqual([100, null, 1]);
   });
 
+  it('round-trips counts that need the full width', () => {
+    const counts = [65534, 65533, 65532, 65531, 65530, 65529];
+    const parsed = parseChallenge(query({ ...lossResult, counts }));
+    expect(parsed.status).toBe('ok');
+    expect(parsed.challenge.counts).toEqual(counts);
+  });
+
   it('uses an opaque token instead of readable fields', () => {
     const raw = query(winResult);
-    expect(raw).toMatch(/^c=[A-Za-z0-9_-]{30}$/);
+    expect(raw).toMatch(/^c=[A-Za-z0-9_-]+$/);
     expect(raw).not.toContain('&');
     expect(raw).not.toContain('2026-12-18');
+    expect(raw).not.toContain('________');
+  });
+
+  it('makes early wins shorter than full-length games', () => {
+    const earlyWin = {
+      ...winResult,
+      guesses: 1,
+      levels: [6],
+      counts: [1],
+      hints: [],
+      mistakes: [],
+    };
+    expect(query(earlyWin).length).toBeLessThan(query(winResult).length);
+    expect(query(winResult).length).toBeLessThan(query(lossResult).length);
   });
 
   it('rejects a token with a bad checksum', () => {
