@@ -131,7 +131,7 @@ Pitfalls that make this silently lie:
     empty for the player (a report that never counted, e.g. a `429`) gets a
     note rather than a highlight.
 - **Challenge links** (`lib/game/challenge.js`, `ChallengeResult.svelte`): a concluded result travels in the URL hash as
-  `#/challenge?c=<token>`. The token is a compact bit-packed v3 payload —
+  `#/?c=<token>` (the `/challenge` route remains an alias for old links). The token is a compact bit-packed v3 payload —
   day, outcome, guess count, the used guesses' levels and counts, and
   `g`-bit hint/mistake masks — plus a 16-bit checksum, base64url-encoded. Only
   used guesses are stored. Counts use one of two encodings chosen per payload:

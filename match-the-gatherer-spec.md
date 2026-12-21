@@ -222,8 +222,11 @@ followed by the emoji rows. It is a self-contained URL fragment, so no backend
 storage or account is involved:
 
 ```text
-#/challenge?c=<token>
+#/?c=<token>
 ```
+
+- The `/challenge` hash route is still accepted for old links, but new
+  challenge links use the hash query directly.
 
 - `c` is a compact, bit-packed v3 token: day, outcome, guess count, the used
   guesses' match levels and pool counts, and `g`-bit hint/mistake masks.

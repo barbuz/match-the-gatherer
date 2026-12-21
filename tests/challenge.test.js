@@ -490,18 +490,18 @@ describe('share helpers', () => {
     const line = challengeInviteLine(winResult);
     expect(line).toContain('Can you beat me?');
     expect(line).not.toContain('https://');
-    expect(challengeInvite(winResult, 'https://example.test/#/challenge?x')).toBe(
-      `${line} https://example.test/#/challenge?x`
+    expect(challengeInvite(winResult, 'https://example.test/#/?c=x')).toBe(
+      `${line} https://example.test/#/?c=x`
     );
     expect(challengeInviteLine(lossResult)).toContain('Can you do better?');
   });
 
   it('keeps the app path in the challenge URL', () => {
     expect(buildChallengeUrl('https://example.test/repo/', winResult)).toMatch(
-      /^https:\/\/example\.test\/repo\/#\/challenge\?c=/
+      /^https:\/\/example\.test\/repo\/#\/\?c=/
     );
     expect(buildChallengeUrl('https://example.test/repo/index.html', winResult)).toMatch(
-      /^https:\/\/example\.test\/repo\/index\.html#\/challenge\?c=/
+      /^https:\/\/example\.test\/repo\/index\.html#\/\?c=/
     );
   });
 });

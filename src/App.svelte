@@ -6,9 +6,9 @@
   import InfoDialog from './lib/components/InfoDialog.svelte';
   import AppMark from './lib/components/AppMark.svelte';
 
-  // The daily game is the app: open the page and play. `/daily` stays as an
-  // alias for old links, and unknown hashes fall back to the game rather than
-  // rendering a blank page.
+  // The daily game is the app: open the page and play. `/daily` and
+  // `/challenge` stay as aliases for old links, and unknown hashes fall back
+  // to the game rather than rendering a blank page.
   const routes = {
     '/': DailyGame,
     '/daily': DailyGame,

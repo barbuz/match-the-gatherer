@@ -14,7 +14,6 @@ import { analyzeGuesses } from './consistency.js';
 import { scoreGuess } from './scoring.js';
 
 export const CHALLENGE_VERSION = '3';
-export const CHALLENGE_PATH = '/challenge';
 
 const LEGACY_CHALLENGE_VERSION = '1';
 const PACKED_VERSION = Number(CHALLENGE_VERSION);
@@ -479,7 +478,7 @@ export function challengeQuery(result) {
 /** Absolute challenge URL. `baseUrl` is the app URL before the hash. */
 export function buildChallengeUrl(baseUrl, result) {
   const base = String(baseUrl ?? '').split('#')[0];
-  return `${base}#${CHALLENGE_PATH}?${challengeQuery(result)}`;
+  return `${base}#/?${challengeQuery(result)}`;
 }
 
 /** The call to action shown under the date on a challenge share. */
