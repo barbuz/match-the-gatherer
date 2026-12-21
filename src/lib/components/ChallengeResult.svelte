@@ -15,6 +15,7 @@
   $: verdict = comparison ? (VERDICTS[comparison.winner] ?? '') : '';
   $: axes = comparison?.axes ?? {};
   $: bothLost = challenge?.outcome === 'l' && player?.outcome === 'l';
+  $: oneSolved = comparison?.oneSolved ?? false;
 
   function edgeLabel(edge) {
     return edge === 'player' ? 'You' : edge === 'challenger' ? 'Challenger' : edge === 'tie' ? 'Tie' : '—';
@@ -103,8 +104,14 @@
       </tbody>
     </table>
     <p class="axis-note">
-      Guesses, hints and mistakes are scored independently{#if bothLost}; when both ran out, best
-        match breaks the tied guesses axis{/if}.
+      {#if oneSolved}
+        A solve beats running out of guesses, regardless of hints or mistakes.
+      {:else if bothLost}
+        Guesses, hints and mistakes are scored independently; when both ran out, best match breaks
+        the tied guesses axis.
+      {:else}
+        Guesses, hints and mistakes are scored independently.
+      {/if}
     </p>
 
     <details class="guess-details">

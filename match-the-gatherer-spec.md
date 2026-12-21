@@ -249,14 +249,14 @@ the player's own mistake badge. A `challenger asked for a hint` pill appears
 beside the Hint button when the challenger used a hint before the upcoming
 guess.
 
-At the end, **Challenge result** compares the two games on three independent
-axes: guesses (a solve beats running out; between solves, fewer wins), hints
-and mistakes (fewer wins). Each axis gets its own edge. A side wins only when
-it is at least as good on every scored axis and strictly better on one; a split
-— better guesses but more mistakes, fewer hints but more mistakes, a solve with
-more hints than a loss — is **No clear winner**, never a victory. When both
-players ran out, **best match is scored as a fourth axis**, breaking the tied
-guesses axis; it is omitted when either solved. Best match still cannot
+At the end, **Challenge result** compares the two games on independent axes:
+guesses (between solves, fewer wins), hints and mistakes (fewer wins). A solve
+beats running out of guesses outright, regardless of hints or mistakes. When
+both solved, each axis gets its own edge, and a side wins only when it is at
+least as good on every scored axis and strictly better on one; a split — better
+guesses but more mistakes, fewer hints but more mistakes — is **No clear
+winner**, never a victory. When both players ran out, **best match is scored as
+a fourth axis**, breaking the tied guesses axis. Best match still cannot
 override hints or mistakes, so a better best match with more mistakes remains
 a split. The count race is context, not a tiebreak. A guess-by-guess table shows both
 players' levels and pool counts plus the hint/mistake badges. The

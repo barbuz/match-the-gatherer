@@ -301,16 +301,19 @@ function comparisonReason(axes, winner) {
 }
 
 /**
- * Final head-to-head. Guesses, hints and mistakes are three independent axes:
- * a player wins only by being at least as good on every axis and strictly
- * better on one. A split (better guesses but more mistakes, for example) is a
- * mixed result, never a victory. When both ran out, the tied guesses axis is
- * broken by best match, which then becomes a fourth scored axis. Counts are
- * the race visual, not a tiebreaker.
+ * Final head-to-head. A solve beats running out of guesses outright, no matter
+ * how many hints or mistakes either side used. Otherwise guesses, hints and
+ * mistakes are independent axes: a player wins only by being at least as good
+ * on every axis and strictly better on one. When both ran out, the tied guesses
+ * axis is broken by best match, which then becomes a fourth scored axis.
+ * Counts are the race visual, not a tiebreaker.
  */
 export function compareChallenge(challenger, player) {
   if (!challenger || !player) return null;
-  const bothLost = challenger.outcome === 'l' && player.outcome === 'l';
+  const challengerSolved = challenger.outcome === 'w';
+  const playerSolved = player.outcome === 'w';
+  const oneSolved = challengerSolved !== playerSolved;
+  const bothLost = !challengerSolved && !playerSolved;
   const axes = {
     guesses: compareGuesses(challenger, player),
     ...(bothLost
@@ -319,6 +322,13 @@ export function compareChallenge(challenger, player) {
     hints: compareLower(player.hints.length, challenger.hints.length),
     mistakes: compareLower(player.mistakes.length, challenger.mistakes.length),
   };
+  if (oneSolved) {
+    const winner = playerSolved ? 'player' : 'challenger';
+    const reason = playerSolved
+      ? 'You solved it; the challenger ran out of guesses.'
+      : 'The challenger solved it; you ran out of guesses.';
+    return { winner, axes, reason, oneSolved };
+  }
   const names = Object.keys(axes);
   const playerDominates =
     names.every((axis) => axes[axis] !== 'challenger') &&
@@ -333,5 +343,5 @@ export function compareChallenge(challenger, player) {
       : names.every((axis) => axes[axis] === 'tie')
         ? 'tie'
         : 'mixed';
-  return { winner, axes, reason: comparisonReason(axes, winner) };
+  return { winner, axes, reason: comparisonReason(axes, winner), oneSolved };
 }

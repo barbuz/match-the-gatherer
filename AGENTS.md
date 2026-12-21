@@ -161,17 +161,17 @@ Pitfalls that make this silently lie:
     conflict badge. `GameBoard` shows a `challenger asked for a hint` pill beside
     the Hint button when the challenger's `hi` contains the upcoming guess
     index.
-  - `ChallengeResult` compares **guesses, hints and mistakes as three
-    independent axes**. Each axis has its own edge (You / Challenger / Tie); a
-    side wins only when it is at least as good on every scored axis and strictly
-    better on one. A split — better guesses but more mistakes, fewer hints but
-    more mistakes, a solve with more hints than a loss — is `No clear winner`,
-    never a victory. When both players ran out, **best match is scored as a
-    fourth axis**, breaking the tied guesses axis; it is omitted when either
-    solved. Best match still cannot override hints or mistakes, so a better
-    best match with more mistakes remains a split. Counts are the race visual,
-    not a tiebreaker. The table also has a guess-by-guess view of both
-    players' levels, counts and hint/mistake badges.
+  - `ChallengeResult` compares **guesses, hints and mistakes as independent
+    axes**. A solve beats running out of guesses outright, regardless of hints
+    or mistakes. When both solved, each axis has its own edge (You / Challenger
+    / Tie); a side wins only when it is at least as good on every scored axis
+    and strictly better on one, and a split — better guesses but more mistakes,
+    fewer hints but more mistakes — is `No clear winner`, never a victory. When
+    both players ran out, **best match is scored as a fourth axis**, breaking
+    the tied guesses axis. Best match still cannot override hints or mistakes,
+    so a better best match with more mistakes remains a split. Counts are the
+    race visual, not a tiebreaker. The table also has a guess-by-guess view of
+    both players' levels, counts and hint/mistake badges.
     `ShareSummary` offers a persisted link choice — No link / Normal link /
     Challenge link — and the normal Copy result button copies the selected form.
     Challenge mode puts `Match the Gatherer <date>` on the first line as plain

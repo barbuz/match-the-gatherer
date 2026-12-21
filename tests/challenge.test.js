@@ -236,13 +236,26 @@ describe('compareChallenge', () => {
     expect(reverse.axes).toEqual({ guesses: 'player', hints: 'tie', mistakes: 'tie' });
   });
 
-  it('can split a solve against a loss when the solver used more hints or mistakes', () => {
+  it('awards a solve over a loss regardless of hints or mistakes', () => {
     const split = compareChallenge(challenger, lossResult);
-    expect(split.winner).toBe('mixed');
+    expect(split.winner).toBe('challenger');
+    expect(split.oneSolved).toBe(true);
     expect(split.axes).toEqual({ guesses: 'challenger', hints: 'player', mistakes: 'challenger' });
+    expect(split.reason).toContain('challenger solved it');
+    expect(split.reason).toContain('ran out of guesses');
 
-    const lossWithSameAux = { ...lossResult, hints: [0], mistakes: [1] };
-    expect(compareChallenge(challenger, lossWithSameAux).winner).toBe('challenger');
+    const reverse = compareChallenge(lossResult, challenger);
+    expect(reverse.winner).toBe('player');
+    expect(reverse.reason).toContain('You solved it');
+
+    const solverWithMoreHintsAndMistakes = {
+      ...challenger,
+      hints: [0, 1, 2],
+      mistakes: [0, 1, 2],
+    };
+    expect(compareChallenge(solverWithMoreHintsAndMistakes, lossResult).winner).toBe(
+      'challenger'
+    );
   });
 
   it('uses best match as the tiebreaker when both ran out', () => {
@@ -402,5 +415,7 @@ describe('ChallengeResult markup', () => {
     expect(component).toContain("axes.bestMatch === 'player'");
     expect(component).toContain("axes.bestMatch === 'challenger'");
     expect(component).not.toContain('edge--none');
+    expect(component).toContain('comparison?.oneSolved');
+    expect(component).toContain('A solve beats running out of guesses');
   });
 });
