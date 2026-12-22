@@ -73,8 +73,10 @@
         </li>
         <li>
           <strong>Read the feedback.</strong> Every property of your guess is compared against the target:
-          a green highlight means the value matches the target completely, a strikethrough means it isn't on the target at all,
-          and yellow highlights show which parts of your values hit. The six-block heat meter runs
+          a filled green tag matches the target, an empty dashed tag is not on the target, and a filled amber
+          tag with a solid frame is a value that broke an earlier clue. A clue value your guess lacks appears
+          as an amber dashed tag at the end of the row, and a <strong>mistake</strong> pill sits under the
+          card name. The six-block heat meter runs
           from <strong>Cold</strong> to <strong>Matched</strong>
           (<strong>Cold</strong> → <strong>Cool</strong> → <strong>Warm</strong> → <strong>Hot</strong> →
           <strong>Blazing</strong> → <strong>Matched</strong>); more filled blocks means closer, and
@@ -95,8 +97,8 @@
           <strong>Narrow it down.</strong> The cards are laid out oldest-to-newest by first printing, with
           dividers showing what's older than, same day as, or newer than the target. Press <strong>Hint</strong> to
           open a Scryfall search for every card still matching everything you've learned so far — the bar
-          beneath it colors how many cards are still in contention (blue for just one, through green,
-          yellow and orange, up to red for more than a thousand). The same colours mark each guess's row
+          beneath it shows how many cards are still in contention, shading from a strong blue when only a
+          few remain to a quiet grey as the field widens. The same shading marks each guess's row
           in the end-of-game summary.
 
         </li>
@@ -108,7 +110,8 @@
         <li>
           <strong>Mind your earlier clues.</strong> A guess that goes against something you already learned — it has a
           property you were told the target <em>doesn't</em> have, or it's missing one you were told it <em>does</em> —
-          has that property row highlighted in yellow (with a ⚠️ next to the card name), and counts as a mistake. The summary tells you how many you made.
+          gets a dashed amber rail on that property row and a <strong>mistake</strong> pill under the card name, and counts
+          as a mistake. The summary tells you how many you made.
 
         </li>
       </ol>
@@ -152,7 +155,7 @@
     justify-content: center;
     width: 2rem;
     height: 2rem;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-radius: 999px;
     background: none;
     color: var(--fg);
@@ -160,6 +163,7 @@
     font-size: 1rem;
   }
   .info-btn:hover {
+    border-color: var(--accent);
     background: var(--accent-soft);
   }
   .backdrop {
@@ -179,15 +183,15 @@
   }
   .dialog {
     position: relative;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     box-shadow: var(--shadow);
     max-width: 32rem;
     width: 100%;
     max-height: 85vh;
     overflow-y: auto;
     background: var(--surface);
-    border-radius: 12px;
-    padding: 1.2rem 1.4rem;
+    border-radius: var(--radius-lg);
+    padding: 1.35rem 1.5rem;
     transform: translateY(8px) scale(0.98);
     transition: transform 0.15s ease;
   }

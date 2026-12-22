@@ -10,7 +10,7 @@ import {
   scalarTokens,
   statValue,
 } from './comparison.js';
-import { countColor } from './countColors.js';
+import { countBand, countColor } from './countColors.js';
 import { analyzeGuesses } from './consistency.js';
 
 /** Match levels: 1 (barely related) … 6 (the target itself). */
@@ -354,6 +354,15 @@ export function shareSummary({
       const hint = used.has(i) ? HINT_MARK : '';
       return `${emojiBar(levels[i], SHARE_BLOCKS, hintCounts?.[i])}${marker}${hint}`;
     }),
+    // The on-screen summary draws its own quiet bars from this data; the emoji
+    // rows above remain the clipboard/share format.
+    blocks: guesses.map((g, i) => ({
+      level: levels[i],
+      band: countBand(hintCounts?.[i]),
+      count: hintCounts?.[i] ?? null,
+      mistake: Boolean(conflicts[i]?.length),
+      hint: used.has(i),
+    })),
   };
 }
 

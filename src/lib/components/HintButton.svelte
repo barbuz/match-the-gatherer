@@ -28,10 +28,10 @@
   .hint-btn {
     display: inline-flex;
     align-items: center;
-    gap: 0.45rem;
-    padding: 0.4rem 0.9rem;
+    gap: 0.5rem;
+    padding: 0.45rem 0.95rem;
     border-radius: 999px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     background: var(--surface);
     color: var(--fg);
     cursor: pointer;
@@ -39,6 +39,7 @@
     font-weight: 600;
   }
   .hint-btn:hover:not(:disabled) {
+    border-color: var(--accent);
     background: var(--accent-soft);
   }
   .hint-btn:disabled {

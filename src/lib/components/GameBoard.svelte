@@ -26,6 +26,7 @@
   } from '../game/challenge.js';
   import GuessInput from './GuessInput.svelte';
   import GuessFeedback from './GuessFeedback.svelte';
+  import FeedbackLegend from './FeedbackLegend.svelte';
   import CardTimeline from './CardTimeline.svelte';
   import CardImage from './CardImage.svelte';
   import ShareSummary from './ShareSummary.svelte';
@@ -495,16 +496,21 @@
         />
       {/each}
     </div>
+
+    {#if state.guesses.length > 0}
+      <FeedbackLegend />
+    {/if}
   {/if}
 </div>
 
 <style>
   .game {
-    max-width: 40rem;
+    max-width: 42rem;
     margin: 0 auto;
-    padding: 0 0.5rem;
+    padding: 0 0.75rem;
   }
   .hint {
+    margin: 0.25rem 0 1rem;
     text-align: center;
     color: var(--muted);
     font-size: 0.8rem;
@@ -525,18 +531,18 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 0.45rem;
-    margin: 0.75rem 0 0.25rem;
+    gap: 0.5rem;
+    margin: 0.9rem 0 0.25rem;
     flex-wrap: wrap;
   }
   .challenger-hint {
-    padding: 0 0.45rem;
+    padding: 0 0.5rem;
     border: 1px dashed var(--challenger);
     border-radius: 999px;
     color: var(--challenger);
     font-family: var(--font-mono);
     font-size: 0.62rem;
-    line-height: 1.55;
+    line-height: 1.6;
   }
   .challenge-note {
     margin: 0.25rem 0 0;
@@ -557,7 +563,7 @@
     text-align: center;
     color: var(--muted);
     font-size: 0.8rem;
-    margin: 0.15rem 0 0;
+    margin: 0.2rem 0 0;
   }
   .error-detail {
     color: var(--muted);
@@ -565,9 +571,9 @@
   }
   .status button {
     margin-top: 0.5rem;
-    padding: 0.4rem 1.2rem;
-    border-radius: 8px;
-    border: 1px solid var(--border);
+    padding: 0.45rem 1.2rem;
+    border-radius: var(--radius-control);
+    border: 1px solid var(--line);
     background: var(--surface);
     color: var(--fg);
     cursor: pointer;
@@ -578,20 +584,20 @@
   .feedback-list {
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
-    margin-top: 0.75rem;
+    gap: 0.6rem;
+    margin-top: 1rem;
   }
   .game-over {
     text-align: center;
     margin-top: 1rem;
   }
   .best-match {
-    margin: 0.15rem 0 0;
+    margin: 0.2rem 0 0;
     color: var(--muted);
     font-size: 0.9rem;
   }
   .outcome-line {
-    margin: 0.2rem 0 0.6rem;
+    margin: 0.25rem 0 0.8rem;
     color: var(--muted);
     font-size: 0.9rem;
   }
@@ -599,11 +605,12 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 0.25rem;
+    gap: 0.4rem;
   }
   .reveal-link {
     line-height: 0;
-    border-radius: 10px;
+    border-radius: 12px;
+    box-shadow: var(--shadow);
   }
   .reveal-link:hover {
     outline: 3px solid var(--accent-soft);
@@ -612,6 +619,6 @@
     color: var(--accent);
   }
   .daily-meta {
-    margin-top: 1rem;
+    margin-top: 1.25rem;
   }
 </style>

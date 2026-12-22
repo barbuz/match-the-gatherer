@@ -1,9 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import {
   countColor,
+  countBand,
   logPosition,
+  barPosition,
   bandEdges,
   gradientStops,
+  scaleColor,
+  scaleGradientStops,
+  SCALE_COLORS,
   TIER_COLORS,
   MIN_COUNT,
   MAX_COUNT,
@@ -54,6 +59,23 @@ describe('logPosition', () => {
   });
 });
 
+describe('barPosition', () => {
+  it('mirrors the log scale so the high-count end is on the left', () => {
+    expect(barPosition(MAX_COUNT)).toBeCloseTo(0, 6);
+    expect(barPosition(1)).toBeCloseTo(1, 6);
+    expect(barPosition(1)).toBeGreaterThan(barPosition(10));
+    expect(barPosition(10)).toBeGreaterThan(barPosition(1000));
+  });
+
+  it('clamps out-of-range counts and mirrors logPosition exactly', () => {
+    expect(barPosition(0.5)).toBe(1);
+    expect(barPosition(1_000_000)).toBe(0);
+    for (const n of [1, 2, 10, 84, 1000, 30000, MAX_COUNT]) {
+      expect(barPosition(n)).toBeCloseTo(1 - logPosition(n), 12);
+    }
+  });
+});
+
 describe('bandEdges', () => {
   it('returns six edges delimiting the five bands, low → high', () => {
     const e = bandEdges();
@@ -89,5 +111,30 @@ describe('gradientStops', () => {
 describe('TIER_COLORS', () => {
   it('runs blue → green → yellow → orange → red', () => {
     expect(TIER_COLORS).toEqual(['#2f6bff', '#1f9d55', '#d4b106', '#e07b1a', '#d64545']);
+  });
+});
+
+describe('on-screen scale', () => {
+  it('assigns each count the same band index as its share color', () => {
+    expect(countBand(1)).toBe(0);
+    expect(countBand(2)).toBe(1);
+    expect(countBand(11)).toBe(2);
+    expect(countBand(101)).toBe(3);
+    expect(countBand(1001)).toBe(4);
+    expect(countBand(null)).toBe(null);
+  });
+
+  it('draws the band with a theme variable matching the share band', () => {
+    expect(scaleColor(1)).toBe('var(--count-1)');
+    expect(scaleColor(30000)).toBe('var(--count-5)');
+    expect(scaleColor(null)).toBe('var(--muted)');
+    expect(SCALE_COLORS.every((c) => c.startsWith('var(--count-'))).toBe(true);
+  });
+
+  it('reuses the band geometry for the calm gradient', () => {
+    const stops = scaleGradientStops();
+    expect(stops[0][0]).toBe(SCALE_COLORS[0]);
+    expect(stops[stops.length - 1][0]).toBe(SCALE_COLORS[SCALE_COLORS.length - 1]);
+    expect(stops.map(([, p]) => p)).toEqual(gradientStops().map(([, p]) => p));
   });
 });

@@ -24,16 +24,18 @@
 <style>
   .card-image {
     width: 72px;
-    border-radius: 6px;
+    border-radius: 7px;
     display: block;
     flex: 0 0 auto;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
   }
   .card-image.large {
     width: 240px;
     max-width: 100%;
+    border-radius: 12px;
   }
   .card-image.guessed {
-    outline: 2px solid var(--border);
+    outline: 2px solid var(--line);
   }
   .placeholder {
     height: 100px;
