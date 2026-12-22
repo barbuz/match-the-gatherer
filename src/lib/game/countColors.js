@@ -1,7 +1,7 @@
 /**
- * Shared color scheme for "how many cards still match the known information".
- * Used by the end-game summary bars and the hint button's gradient bar so both
- * speak the same visual language.
+ * Shared banding for "how many cards still match the known information".
+ * Used by the end-game summary bars, the hint button's gradient bar, and the
+ * emoji share text.
  *
  * Five bands: blue = exactly 1, green ≤ 10, yellow ≤ 100, orange ≤ 1000,
  * red > 1000. The bar positions counts on a log scale from 1 to `MAX_COUNT`.
@@ -9,7 +9,12 @@
  * Because a log scale spends a full decade on every order of magnitude, the
  * thresholds (1, 10, 100, 1000, max) sit at even intervals — so the blue band,
  * which is a *single value* (exactly 1), collapses to a thin tip at the far
- * left, green starts almost immediately, and red owns the whole right portion.
+ * left, green starts almost immediately, and the top band owns the right.
+ *
+ * Two presentations share that geometry: the five-hue `TIER_COLORS` for emoji
+ * text, and the single-hue `SCALE_COLORS` for anything drawn with CSS. The
+ * on-screen UI uses the calm scale; the emoji text keeps the hues because it
+ * cannot rely on a stylesheet.
  */
 
 /** Left edge of the bar's log scale: the minimum possible count. */
@@ -30,13 +35,41 @@ const TIERS = [
 /** The tier colors, low → high (blue, green, yellow, orange, red). */
 export const TIER_COLORS = TIERS.map((t) => t.color);
 
+/**
+ * Index of the tier a count falls in (0 = fewest … 4 = most), or `null` when
+ * the count is still unknown. The share text uses this to pick its square.
+ */
+export function countBand(n) {
+  if (n == null) return null;
+  for (let i = 0; i < TIERS.length; i++) {
+    if (n <= TIERS[i].max) return i;
+  }
+  return TIERS.length - 1;
+}
+
 /** Hex color for a match count (null/undefined → gray, count still unknown). */
 export function countColor(n) {
-  if (n == null) return '#8b91a3';
-  for (const tier of TIERS) {
-    if (n <= tier.max) return tier.color;
-  }
-  return TIERS[TIERS.length - 1].color;
+  const band = countBand(n);
+  return band == null ? '#8b91a3' : TIER_COLORS[band];
+}
+
+/**
+ * On-screen sequential ramp: one blue-to-grey family, strong when few cards
+ * remain and quiet as the field widens. The variables are theme-aware (see
+ * `app.css`), so the bar reads in both palettes without a second scheme.
+ */
+export const SCALE_COLORS = [
+  'var(--count-1)',
+  'var(--count-2)',
+  'var(--count-3)',
+  'var(--count-4)',
+  'var(--count-5)',
+];
+
+/** CSS color for a count on the on-screen ramp (unknown → muted). */
+export function scaleColor(n) {
+  const band = countBand(n);
+  return band == null ? 'var(--muted)' : SCALE_COLORS[band];
 }
 
 /**
@@ -75,6 +108,23 @@ export function gradientStops(min = MIN_COUNT, max = MAX_COUNT) {
     const pad = (hi - lo) / 5;
     stops.push([TIER_COLORS[i], lo + pad]);
     stops.push([TIER_COLORS[i], hi - pad]);
+  }
+  return stops;
+}
+
+/**
+ * The same band geometry as `gradientStops`, drawn with the calm on-screen
+ * ramp. The bands still mark the count thresholds; only the palette changes.
+ */
+export function scaleGradientStops(min = MIN_COUNT, max = MAX_COUNT) {
+  const edges = bandEdges(min, max);
+  const stops = [];
+  for (let i = 0; i < SCALE_COLORS.length; i++) {
+    const lo = edges[i];
+    const hi = edges[i + 1];
+    const pad = (hi - lo) / 5;
+    stops.push([SCALE_COLORS[i], lo + pad]);
+    stops.push([SCALE_COLORS[i], hi - pad]);
   }
   return stops;
 }

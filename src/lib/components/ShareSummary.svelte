@@ -1,6 +1,6 @@
 <script>
-  /** Emoji-bar share summary + copy to clipboard (spec §11). */
-  import { formatShareText, shareSummary } from '../game/scoring.js';
+  /** Endgame result: quiet on-screen bars plus copy-to-clipboard share text (spec §11). */
+  import { formatShareText, shareSummary, SHARE_BLOCKS } from '../game/scoring.js';
   import { buildChallengeUrl, challengeCta } from '../game/challenge.js';
   import { readShareMode, writeShareMode } from '../storage/sharePreference.js';
 
@@ -23,6 +23,14 @@
   export let challengeActive = false;
 
   let copied = false;
+  /** CSS custom property for a count band's on-screen color. */
+  const bandVar = (band) => (band == null ? 'var(--muted)' : `var(--count-${band + 1})`);
+  /** The filled-block count is the match level; the tint is the count band, so
+   * spell the raw count out for colour-blind readers. */
+  const rowTitle = (block) =>
+    `Match level ${block.level} of ${SHARE_BLOCKS}${
+      block.count != null ? ` · ${block.count} ${block.count === 1 ? 'card' : 'cards'} left` : ''
+    }`;
   /** No link, the normal app link, or the challenge link. Persisted across
    * games; a fresh install defaults to the challenge link when this player
    * arrived from someone else's challenge. */
@@ -92,8 +100,24 @@
     {/if}
   </p>
   <div class="share-rows" aria-label="Share result">
-    {#each summary.rows as row}
-      <p class="share-row">{row}</p>
+    {#each summary.blocks as block}
+      <p class="share-row" title={rowTitle(block)}>
+        <span class="bar" aria-hidden="true">
+          {#each Array.from({ length: SHARE_BLOCKS }, (_, i) => i) as i (i)}
+            <span
+              class="cell"
+              class:on={i < block.level}
+              style={i < block.level ? `--c: ${bandVar(block.band)}` : ''}
+            ></span>
+          {/each}
+        </span>
+        {#if block.mistake}
+          <span class="mark mark--warn" role="img" aria-label="Contradicted an earlier clue" title="Contradicted an earlier clue">⚠</span>
+        {/if}
+        {#if block.hint}
+          <span class="mark" role="img" aria-label="Hint used" title="Hint used">🔮</span>
+        {/if}
+      </p>
     {/each}
   </div>
   <div class="share-actions">
@@ -137,14 +161,37 @@
   .share-rows {
     display: flex;
     flex-direction: column;
-    gap: 0.2rem;
+    gap: 0.3rem;
     text-align: left;
   }
   .share-row {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
     margin: 0;
-    font-size: 0.95rem;
-    line-height: 1.3;
-    white-space: nowrap;
+    line-height: 1;
+  }
+  .bar {
+    display: inline-flex;
+    gap: 2px;
+  }
+  .cell {
+    width: 0.72rem;
+    height: 0.72rem;
+    border: 1px solid var(--line);
+    border-radius: 2px;
+    background: var(--surface-2);
+  }
+  .cell.on {
+    border-color: transparent;
+    background: var(--c);
+  }
+  .mark {
+    font-size: 0.7rem;
+    line-height: 1;
+  }
+  .mark--warn {
+    color: var(--warn-fg);
   }
   .share-actions {
     display: flex;
@@ -152,29 +199,34 @@
     align-items: center;
     justify-content: center;
     gap: 0.6rem;
-    margin-top: 0.4rem;
+    margin-top: 0.55rem;
   }
   .share-mode {
     display: inline-flex;
     align-items: center;
-    gap: 0.3rem;
+    gap: 0.35rem;
+    color: var(--muted);
     font-size: 0.8rem;
   }
   .share-mode select {
-    padding: 0.3rem 0.45rem;
-    border: 1px solid var(--border);
-    border-radius: 6px;
+    padding: 0.32rem 0.5rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
     background: var(--surface);
     color: var(--fg);
     font: inherit;
     cursor: pointer;
   }
   .copy {
-    padding: 0.4rem 1rem;
-    border-radius: 8px;
-    border: 1px solid var(--border);
+    padding: 0.45rem 1.05rem;
+    border-radius: var(--radius-control);
+    border: 1px solid transparent;
     background: var(--accent);
     color: var(--accent-ink);
+    font-weight: 600;
     cursor: pointer;
+  }
+  .copy:hover {
+    filter: brightness(1.06);
   }
 </style>

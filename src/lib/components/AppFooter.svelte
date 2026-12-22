@@ -26,9 +26,9 @@
 
 <style>
   .foot {
-    margin-top: 2rem;
-    padding: 1.1rem 1rem 1.25rem;
-    border-top: 1px solid var(--border);
+    margin-top: 2.5rem;
+    padding: 1.2rem 1rem 1.4rem;
+    border-top: 1px solid var(--line);
     text-align: center;
   }
   .foot__links {

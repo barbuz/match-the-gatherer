@@ -42,26 +42,27 @@
   .timeline {
     display: flex;
     align-items: flex-end;
-    gap: 0.5rem;
+    gap: 0.55rem;
     overflow-x: auto;
-    padding: 0.5rem 0.25rem;
+    padding: 0.6rem 0.3rem;
     -webkit-overflow-scrolling: touch;
   }
   .cell {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 2px;
+    gap: 3px;
   }
   .date {
-    font-size: 0.6rem;
+    font-size: 0.58rem;
     color: var(--muted);
     white-space: nowrap;
+    font-variant-numeric: tabular-nums;
   }
   .separator {
     align-self: stretch;
-    border-left: 2px dashed var(--accent);
-    margin: 0 0.9rem;
+    border-left: 1px dashed color-mix(in srgb, var(--accent) 45%, var(--line));
+    margin: 0 0.8rem;
     position: relative;
     min-width: 2px;
   }
@@ -70,7 +71,7 @@
     top: -0.4rem;
     left: 0.3rem;
     font-size: 0.55rem;
-    color: var(--accent);
+    color: color-mix(in srgb, var(--accent) 70%, var(--muted));
     white-space: nowrap;
     writing-mode: vertical-rl;
     transform: rotate(180deg);

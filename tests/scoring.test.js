@@ -371,6 +371,22 @@ describe('buildShareText', () => {
     expect(formatShareText(summary)).toBe(buildShareText(args));
   });
 
+  it('also returns quiet on-screen blocks with the count band', () => {
+    const summary = shareSummary({
+      dayKey: 'd',
+      guesses: [{ card: target }, { card: lookalike }],
+      url: 'u',
+      targetCard: target,
+      hintCounts: { 0: 1, 1: 60 },
+      hintsUsed: [1],
+    });
+    expect(summary.blocks).toHaveLength(2);
+    expect(summary.blocks[0]).toMatchObject({ level: MATCH_LEVELS, band: 0, hint: false });
+    expect(summary.blocks[1]).toMatchObject({ band: 2, hint: true });
+    // The emoji rows are untouched: they remain the clipboard format.
+    expect(summary.rows[0].startsWith('\u{0001F7E6}'.repeat(SHARE_BLOCKS))).toBe(true);
+  });
+
   it('puts a linkText on its own line under a plain title', () => {
     const text = formatShareText({
       title: 'Match the Gatherer 2026-08-26',

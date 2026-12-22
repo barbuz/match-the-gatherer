@@ -195,7 +195,7 @@
     font-family: var(--font-mono);
     font-size: 0.72rem;
     font-weight: 600;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--muted);
   }
@@ -223,8 +223,8 @@
   /* The map: hints across, mistakes up the left margin. */
   .map {
     display: grid;
-    gap: 2px;
-    margin-top: 0.7rem;
+    gap: 3px;
+    margin-top: 0.75rem;
     grid-template-columns: 0.8rem 1.15rem repeat(3, 1fr);
     grid-template-rows: 0.8rem 0.9rem repeat(3, auto);
   }
@@ -265,14 +265,20 @@
   .cell {
     position: relative;
     display: block;
-    padding: 0.2rem 0.22rem;
+    padding: 0.24rem 0.26rem;
     border: 1px solid var(--line);
-    border-radius: 4px;
-    background: var(--surface-2);
+    border-radius: 6px;
+    background: var(--surface);
     color: inherit;
     font: inherit;
     text-align: left;
     cursor: pointer;
+    transition:
+      background-color var(--dur-fast) var(--ease),
+      border-color var(--dur-fast) var(--ease);
+  }
+  .cell:hover {
+    background: var(--surface-2);
   }
   /* Your cell: a dashed accent edge. The challenger's cell: dotted. The tapped
      cell: a solid ring. A cell can be both yours and the challenger's. */
@@ -311,8 +317,8 @@
     position: relative;
     flex: 1;
     height: 100%;
-    border-radius: 1px;
-    background: color-mix(in srgb, var(--fg) 6%, transparent);
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--fg) 5%, transparent);
   }
   .unit__bar {
     position: absolute;
@@ -324,7 +330,8 @@
     transform: translateX(-50%);
   }
   .unit__bar--out {
-    background: var(--bad-fg);
+    background: transparent;
+    border: 1.5px solid var(--bad-fg);
   }
   .dot {
     display: inline-block;
@@ -339,11 +346,15 @@
     transform: translateX(-50%);
   }
   .dot--out {
-    background: var(--bad-fg);
+    background: transparent;
+    border: 1.5px solid var(--bad-fg);
   }
+  /* Both the dark "you" dot and the challenger dot carry a page-coloured
+     halo, so each reads against the blue crowd dots. */
   .dot--me {
     z-index: 2;
     background: var(--fg);
+    box-shadow: 0 0 0 1px var(--bg);
   }
   /* A filled challenger-coloured dot with a page-coloured halo, so it reads
      against the blue crowd dots and the dark "you" dot. */

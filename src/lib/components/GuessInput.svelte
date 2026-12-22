@@ -104,37 +104,50 @@
   }
   input {
     width: 100%;
-    padding: 0.6rem 0.8rem;
+    padding: 0.65rem 0.85rem;
     font-size: 1rem;
-    border: 1px solid var(--border);
-    border-radius: 8px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
     background: var(--surface);
     color: var(--fg);
     box-sizing: border-box;
+    transition:
+      border-color var(--dur-fast) var(--ease),
+      box-shadow var(--dur-fast) var(--ease);
+  }
+  input::placeholder {
+    color: var(--muted);
+  }
+  input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
   }
   .matches {
     position: absolute;
     top: 100%;
     left: 0;
     right: 0;
-    margin: 0.25rem 0 0;
-    padding: 0;
+    margin: 0.3rem 0 0;
+    padding: 0.25rem;
     list-style: none;
     background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 8px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
     overflow: hidden;
     overflow-y: auto;
     max-height: 16rem;
     z-index: 10;
+    box-shadow: var(--shadow);
   }
   .matches li button {
     display: block;
     width: 100%;
     text-align: left;
-    padding: 0.5rem 0.8rem;
+    padding: 0.5rem 0.65rem;
     background: none;
     border: none;
+    border-radius: var(--radius-control);
     color: var(--fg);
     cursor: pointer;
     font-size: 0.9rem;
@@ -144,7 +157,7 @@
     background: var(--accent-soft);
   }
   .matches .none {
-    padding: 0.5rem 0.8rem;
+    padding: 0.5rem 0.65rem;
     color: var(--muted);
     font-size: 0.85rem;
   }

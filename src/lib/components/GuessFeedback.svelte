@@ -35,19 +35,29 @@
 
 <div class="guess-feedback">
   <div class="card-header">
-    <h3 class="card-name">
-      {entry.card.name}{#if conflicts.length}<span
-        class="conflict-badge"
-        role="img"
-        aria-label="Contradicts an earlier clue"
-        title="This guess contradicts an earlier clue"
-      >⚠️</span>{/if}{#if challengerMistake}<span
-        class="challenger-badge"
-        role="img"
-        aria-label="Your challenger made a mistake on this guess"
-        title="Your challenger made a mistake on this guess"
-      >challenger ⚠️</span>{/if}
-    </h3>
+    <div class="card-heading">
+      <h3 class="card-name">{entry.card.name}</h3>
+      {#if conflicts.length || challengerMistake}
+        <div class="card-badges">
+          {#if conflicts.length}
+            <span
+              class="conflict-badge"
+              role="img"
+              aria-label="Mistake — this guess contradicts an earlier clue"
+              title="This guess contradicts an earlier clue"
+            >mistake</span>
+          {/if}
+          {#if challengerMistake}
+            <span
+              class="challenger-badge"
+              role="img"
+              aria-label="Your challenger made a mistake on this guess"
+              title="Your challenger made a mistake on this guess"
+            >challenger mistake</span>
+          {/if}
+        </div>
+      {/if}
+    </div>
     <div class="match-pair">
       <span class="match-side">
         <span class="match-label">you</span>
@@ -148,17 +158,30 @@
 <style>
   .guess-feedback {
     position: relative;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 0.6rem 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    padding: 0.7rem 0.85rem;
     background: var(--surface);
+    box-shadow: 0 1px 0 color-mix(in srgb, var(--text) 4%, transparent);
   }
   .card-header {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 0.4rem 0.5rem;
-    margin-bottom: 0.4rem;
+    align-items: flex-start;
+    gap: 0.35rem 0.5rem;
+    margin-bottom: 0.5rem;
+  }
+  .card-heading {
+    display: flex;
+    flex: 1 1 12rem;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+  }
+  .card-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
   }
   .match-pair {
     display: flex;
@@ -189,40 +212,49 @@
     font-size: 0.7rem;
   }
   .challenger-badge {
-    display: inline-block;
-    margin-left: 0.3rem;
-    padding: 0 0.3rem;
-    border: 1px dashed var(--challenger);
+    display: inline-flex;
+    align-items: center;
+    padding: 0.08rem 0.42rem;
+    border: 1px solid color-mix(in srgb, var(--challenger) 55%, transparent);
     border-radius: 999px;
+    background: color-mix(in srgb, var(--challenger) 12%, transparent);
     color: var(--challenger);
     font-family: var(--font-mono);
-    font-size: 0.55rem;
-    font-weight: 500;
-    vertical-align: 0.1em;
+    font-size: 0.52rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
     white-space: nowrap;
   }
   .card-name {
-    flex: 1;
-    min-width: 0;
     margin: 0;
     font-family: var(--font-ui);
-    font-size: 0.95rem;
+    font-size: 0.98rem;
     font-weight: 600;
     letter-spacing: 0;
     overflow-wrap: anywhere;
   }
   .conflict-badge {
-    margin-left: 0.3rem;
-    /* Colour emoji ignore `color`, but the monochrome fallback (some Linux
-       fonts, headless browsers) then still reads as the warning accent. */
+    display: inline-flex;
+    align-items: center;
+    padding: 0.08rem 0.42rem;
+    border: 1px solid color-mix(in srgb, var(--warning) 55%, transparent);
+    border-radius: 999px;
+    background: var(--warn-bg);
     color: var(--warn-fg);
+    font-family: var(--font-mono);
+    font-size: 0.52rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
   }
   /* A row the guess got wrong *and* that an earlier clue already ruled out. */
   .line.conflict .prop-label {
     color: var(--warn-fg);
   }
   .line.conflict {
-    border-left: 2px solid var(--warn-fg);
+    border-left: 2px dashed var(--warn-fg);
     padding-left: 0.35rem;
     margin-left: -0.45rem;
   }
@@ -237,19 +269,21 @@
   .line {
     display: flex;
     align-items: baseline;
-    gap: 0.4rem;
-    font-size: 0.8rem;
+    gap: 0.45rem;
+    font-size: 0.82rem;
   }
   .prop-label {
-    flex: 0 0 7.5rem;
+    flex: 0 0 7.25rem;
     font-family: var(--font-mono);
-    font-size: 0.68rem;
+    font-size: 0.66rem;
     letter-spacing: 0.01em;
     color: var(--muted);
   }
   .prop-label.absent {
-    color: var(--bad-fg);
+    color: var(--muted);
     text-decoration: line-through;
+    text-decoration-style: dotted;
+    text-decoration-color: var(--bad-fg);
   }
   .mv-label {
     flex: 0 0 auto;
@@ -263,44 +297,29 @@
        instead of pushing the row wider than the container. */
     min-width: 0;
   }
-  .val {
-    border-radius: 4px;
-  }
-  .val.correct {
-    background: var(--ok-bg);
-    color: var(--ok-fg);
-  }
-  .val.wrong {
-    color: var(--bad-fg);
-    text-decoration: line-through;
-  }
-  /* The exact token a clue already ruled out: it stays struck through (it is
-     wrong) but takes the warning accent instead of the plain red, so the
-     player can see which value broke the clue. */
-  .val.wrong.mistake,
-  .keyword-name.wrong.mistake,
+  /* The token fills and frames live in `styles/feedbackTokens.css`, shared with
+     the legend. Only the row-specific layout lives here. */
   .values.seg-values.oracle .oracle-token.wrong.mistake {
     color: var(--warn-fg);
-    text-decoration-color: var(--warn-fg);
+    border-color: var(--warn-fg);
+    border-style: solid;
+    background: var(--warn-bg);
   }
-  /* A value an earlier clue already established that this guess lacks: the same
-     warning accent, drawn as a dashed frame rather than a strike-through,
-     because the value is not printed on the guess. */
+  /* A value an earlier clue already established that this guess lacks: the
+     shared amber dashed chip, laid out at the end of the row. */
   .values.seg-values .val.missing {
-    color: var(--warn-fg);
-    border: 1px dashed var(--warn-fg);
-    border-radius: 4px;
-    padding: 0 0.25rem;
-    background: transparent;
+    display: inline-flex;
+    align-items: center;
+    padding: 0.06rem 0.35rem;
   }
   .values.seg-values .val.missing.mana {
-    padding: 0.15rem 0.3rem;
+    padding: 0.12rem 0.35rem;
   }
   .val.mana {
     display: inline-flex;
     align-items: center;
     gap: 0.15rem;
-    padding: 0.15rem 0.3rem;
+    padding: 0.1rem 0.32rem;
   }
   .mana-img {
     width: 1em;
@@ -312,34 +331,11 @@
     color: var(--muted);
     padding: 0 0.1rem;
   }
-  /* Mana symbol <img>s ignore text-decoration, so strike wrong answers with an
-     overlay line spanning the row. */
-  .val.wrong.mana {
-    position: relative;
-    overflow: hidden;
-  }
-  .val.wrong.mana::after {
-    content: '';
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 50%;
-    height: 1px;
-    background: var(--bad-fg);
-    transform: translateY(-50%);
-    pointer-events: none;
-  }
-  .val.wrong.mana.mistake::after {
-    background: var(--warn-fg);
-  }
   /* Segments rows phrase values in order: the type line like the card
      ("Supertypes Types — Subtypes"), each Power/Toughness row as one value. */
   .values.seg-values {
     gap: 0.3em;
     align-items: baseline;
-  }
-  .values.seg-values .val {
-    padding: 0 0.1rem;
   }
   .values.seg-values .dash, .values.seg-values .pt-sep, .values.seg-values .sep {
     padding: 0 0.25rem;
@@ -385,34 +381,35 @@
   .values.seg-values.oracle .oracle-token {
     display: inline;
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: 0.35rem;
     padding: 0.05rem 0.3rem;
     -webkit-box-decoration-break: slice;
     box-decoration-break: slice;
   }
-  /* Status colour/background on the chip itself so it fills the frame padding. */
+  /* A match fills the chip; a miss empties it and switches the frame to a
+     dashed outline, so the two states differ in shape as well as colour. */
   .values.seg-values.oracle .oracle-token.correct {
     background: var(--ok-bg);
     color: var(--ok-fg);
+    border-color: transparent;
   }
   .values.seg-values.oracle .oracle-token.wrong {
-    color: var(--bad-fg);
-    text-decoration: line-through;
+    color: var(--muted);
+    border-style: dashed;
+    border-color: color-mix(in srgb, var(--danger) 48%, var(--line));
   }
   /* Mana rows phrase per-face costs in order, `//` between faces. */
   .values.seg-values.mana {
     align-items: center;
   }
   /* Keyword abilities: one span per printed ability, verbatim. Only the canonical
-     name is the compared token (highlighted); the parameter stays muted. Printed
-     punctuation already separates them, so no frame is drawn. */
+     name is the compared token (capsule); the parameter stays muted and outside
+     the capsule. */
   .values.seg-values.keywords {
     gap: 0.35rem;
   }
-  .values.seg-values .keyword .val {
-    padding: 0;
-  }
   .values.seg-values .keyword-param {
+    margin-left: 0.08rem;
     color: var(--muted);
     opacity: 0.75;
   }

@@ -1,0 +1,33 @@
+/*
+ * Shared shapes for the feedback value tokens. GuessFeedback renders them in
+ * the comparison rows; FeedbackLegend renders the same four states as a key.
+ * The fill × frame combinations stay distinct without hue: correct = filled,
+ * no visible frame; wrong = empty, dashed frame; mistake = filled, solid
+ * frame; missing = filled, dashed frame.
+ */
+.val {
+  border-radius: 0.35rem;
+}
+.val.correct {
+  background: var(--ok-bg);
+  color: var(--ok-fg);
+  border: 1px solid transparent;
+  padding: 0.06rem 0.32rem;
+}
+.val.wrong {
+  color: var(--muted);
+  border: 1px dashed color-mix(in srgb, var(--danger) 48%, var(--line));
+  padding: 0.06rem 0.32rem;
+}
+.val.wrong.mistake {
+  color: var(--warn-fg);
+  border-color: var(--warn-fg);
+  border-style: solid;
+  background: var(--warn-bg);
+}
+.val.missing {
+  color: var(--warn-fg);
+  border: 1px dashed var(--warn-fg);
+  border-radius: 0.35rem;
+  background: var(--warn-bg);
+}

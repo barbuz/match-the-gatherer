@@ -42,7 +42,7 @@ function apply(theme) {
     root.classList.toggle('face--barbuz', theme === 'dark');
     root.classList.toggle('face--leo', theme === 'light');
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', theme === 'dark' ? '#0a0e17' : '#faf8f3');
+    if (meta) meta.setAttribute('content', theme === 'dark' ? '#0c1017' : '#f4f0e8');
   }
   try {
     localStorage.setItem(THEME_KEY, theme);

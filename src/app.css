@@ -1,11 +1,17 @@
 @import './brand/tokens.css';
+@import './lib/styles/feedbackTokens.css';
 
 /*
- * Match the Gatherer runs on the barbuz night palette by default, and on the
- * warm day palette when the player asks for light. The theme is a palette
- * switch only: Exo 2 carries the display voice, Instrument Sans the reading
- * text, and JetBrains Mono the data, so it reads as one app, not a flip between
- * two sites.
+ * Match the Gatherer runs on a warm ink night palette by default, and on a
+ * soft paper day palette when the player asks for light. The theme is a
+ * palette switch only: Exo 2 carries the display voice, Instrument Sans the
+ * reading text, and JetBrains Mono the data, so it reads as one app, not a
+ * flip between two sites.
+ *
+ * The shared brand tokens live in `brand/tokens.css` (generated elsewhere).
+ * This file retunes them into the game's calmer palette: one blue accent for
+ * interaction, muted semantic hues for correctness, a violet for the
+ * challenger, and a single sequential ramp for match counts.
  *
  * `data-theme` drives colour-scheme; `face--barbuz` / `face--leo` (set by the
  * pre-paint script and the theme store) supply the shared colour variables.
@@ -20,19 +26,72 @@
   /* The app's older variable names, mapped onto the shared palette. */
   --fg: var(--text);
   --border: var(--line);
-  --ok-bg: color-mix(in srgb, var(--success) 16%, var(--surface));
-  --ok-fg: color-mix(in srgb, var(--success) 78%, var(--text));
-  --bad-bg: color-mix(in srgb, var(--danger) 16%, var(--surface));
+  --ok-bg: color-mix(in srgb, var(--success) 13%, var(--surface));
+  --ok-fg: color-mix(in srgb, var(--success) 74%, var(--text));
+  --bad-bg: color-mix(in srgb, var(--danger) 13%, var(--surface));
   --bad-fg: color-mix(in srgb, var(--danger) 78%, var(--text));
-  --warn-fg: color-mix(in srgb, var(--warning) 82%, var(--text));
-  /* One colour for every challenger marker. Fuchsia is outside the count
-     gradient and distinct from the blue crowd dots, the dark "you" dot and
-     the red out-of-guesses mark. */
-  --challenger: #e879f9;
+  --warn-fg: color-mix(in srgb, var(--warning) 76%, var(--text));
+  --warn-bg: color-mix(in srgb, var(--warning) 12%, var(--surface));
+
+  /* One colour for every challenger marker. A soft violet harmonises with the
+     blue accent while staying distinct from the crowd dots, the "you" dot and
+     the out-of-guesses mark. */
+  --challenger: #b49bff;
+
+  --radius-card: 0.85rem;
+  --radius-control: 0.6rem;
 }
 
+/* ---- night: deep ink with warm paper text ---- */
+.face--barbuz {
+  --bg: #0c1017;
+  --surface: #131a24;
+  --surface-2: #1a222e;
+  --text: #e9e7e0;
+  --muted: #8e97a6;
+  --line: #26303d;
+  --accent: #6f9bff;
+  --accent-ink: #0a0f18;
+  --accent-soft: rgba(111, 155, 255, 0.16);
+  --success: #7fbf9a;
+  --warning: #d8b878;
+  --danger: #e2938c;
+  --shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+  --shadow-accent: 0 12px 30px rgba(111, 155, 255, 0.2);
+
+  /* Match-count ramp: strong blue when only a few cards remain, fading to a
+     quiet warm grey as the field widens. One hue family, never a rainbow. */
+  --count-1: #7aa6ff;
+  --count-2: #6f8fd0;
+  --count-3: #7b8ba6;
+  --count-4: #8a8b8f;
+  --count-5: #96918a;
+}
+
+/* ---- day: warm paper with ink text ---- */
 .face--leo {
-  --challenger: #a21caf;
+  --bg: #f4f0e8;
+  --surface: #fdfbf6;
+  --surface-2: #ece6da;
+  --text: #211d18;
+  --muted: #6d675c;
+  --line: #ded6c7;
+  --accent: #2f5fbf;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(47, 95, 191, 0.12);
+  --success: #3f7d5a;
+  --warning: #8a6218;
+  --danger: #b3544b;
+  --shadow: 0 16px 40px rgba(60, 48, 28, 0.1);
+  --shadow-accent: 0 10px 26px rgba(47, 95, 191, 0.16);
+
+  --count-1: #2f5fbf;
+  --count-2: #4f6fae;
+  --count-3: #707b8c;
+  --count-4: #827a6e;
+  --count-5: #746d62;
+
+  --challenger: #7557c9;
 }
 
 :root[data-theme='dark'] {
@@ -59,9 +118,9 @@ body {
   line-height: 1.5;
   background:
     radial-gradient(
-      70rem 34rem at 50% -12%,
-      color-mix(in srgb, var(--accent) 9%, transparent),
-      transparent 65%
+      60rem 30rem at 50% -10%,
+      color-mix(in srgb, var(--accent) 7%, transparent),
+      transparent 70%
     ),
     var(--bg);
   color: var(--fg);
@@ -75,7 +134,7 @@ h3,
 h4 {
   font-family: var(--font-display);
   font-weight: var(--font-display-weight);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.018em;
   line-height: 1.15;
 }
 
@@ -86,13 +145,20 @@ textarea {
   font: inherit;
 }
 
+button {
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
+}
+
 a {
   color: var(--accent);
 }
 
 ::selection {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--accent-soft);
+  color: var(--fg);
 }
 
 :focus-visible {
@@ -108,6 +174,13 @@ a {
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--muted);
+}
+
+/* A quiet surface for grouped content. */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
 }
 
 #app {

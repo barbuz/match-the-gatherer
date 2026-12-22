@@ -18,13 +18,15 @@
 
 <div class="app">
   <header class="topbar">
-    <a class="brand" href="#/" aria-label="match the gatherer — home">
-      <AppMark size={30} />
-      <span class="brand__name">match the <strong>gatherer</strong></span>
-    </a>
-    <div class="topbar-actions">
-      <InfoDialog />
-      <ThemeToggle />
+    <div class="topbar__inner">
+      <a class="brand" href="#/" aria-label="match the gatherer — home">
+        <AppMark size={30} />
+        <span class="brand__name">match the <strong>gatherer</strong></span>
+      </a>
+      <div class="topbar-actions">
+        <InfoDialog />
+        <ThemeToggle />
+      </div>
     </div>
   </header>
   <main>
@@ -43,13 +45,17 @@
     position: sticky;
     top: 0;
     z-index: 20;
+    border-bottom: 1px solid var(--line);
+    background: var(--bg);
+  }
+  .topbar__inner {
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 0.75rem;
-    padding: 0.55rem 0.9rem;
-    border-bottom: 1px solid var(--line);
-    background: var(--bg);
+    max-width: 44rem;
+    margin: 0 auto;
+    padding: 0.6rem 1rem;
   }
   .topbar-actions {
     display: flex;
@@ -59,7 +65,7 @@
   .brand {
     display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.55rem;
     min-width: 0;
     color: var(--fg);
     text-decoration: none;
@@ -77,9 +83,12 @@
   }
   main {
     flex: 1;
-    padding: 0.9rem 0 0;
+    padding: 1.25rem 0 0;
   }
   @media (max-width: 420px) {
+    .topbar__inner {
+      padding: 0.55rem 0.75rem;
+    }
     .brand__name {
       font-size: 0.92rem;
     }

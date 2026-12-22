@@ -82,10 +82,13 @@ the single tunable constant) to identify the target card.
 - **Fully correct property** (e.g., exact type match, exact power/toughness match): show the correct value, highlighted.
 - **Partially correct property** (e.g., 2 of 3 subtypes match, some otags match): show the matching values first, then the non-matching values, with clear visual distinction between the two groups.
 - **Fully incorrect property**: show the (incorrect) guessed values, visually marked as wrong.
+- **Shape, not just colour**: the four value states stay distinct in greyscale — a correct value is a filled capsule with no visible frame, a wrong value is an empty capsule with a dashed frame, a value that contradicts an earlier clue is a filled capsule with a solid frame, and a clue value the guess lacks is a filled amber chip with a dashed frame.
+- **Tag key on the board**: a compact legend under the guessed cards shows the four swatches with the labels Match / Miss / Mistake / Clue. Hovering an item gives its full sentence; tapping it writes that sentence to a detail line under the legend.
 - **Against an earlier clue**: a guess that contradicts something already learned —
   it carries a value a previous guess showed the target does *not* have, or it
   lacks a value a previous guess showed the target *does* have — has its
-  offending property row highlighted (accented) on its feedback card. Such
+  offending property row marked with a dashed amber rail, and the exact value
+  framed as above. Such
   guesses are counted as *mistakes* in the end-of-game summary (§11). The check
   is derived only from clues already shown, so it never leaks the target; see
   `lib/game/consistency.js`. The day's pre-revealed clue counts as a clue shown
@@ -165,7 +168,7 @@ Total cost per player per day: **2 backend requests** in the common path (one `G
 - Opening the app drops the player directly into today's daily game. There is no home screen, mode picker, or practice mode.
 - Shows a **minimal** stats summary from previous daily games in the end-of-game summary (exact fields TBD later — start with something lightweight like games played / win rate, extendable without a schema rewrite), alongside the current win streak.
 - A daily game is only recorded as a win or loss once it actually concludes — the player finds the card, or exhausts all `MAX_GUESSES` (6) guesses. Closing and reopening the tab mid-game does **not** count as a loss: in-progress guesses/state are persisted locally and resume exactly where the player left off.
-- Under the **Hint** button, a log-scale gradient bar (blue → green → yellow → orange → red, from the value 1 to 50 000) labelled **Possible cards:**, with a pointer that slides to the number of cards still matching the accumulated hints while the number visibly counts to it. Because the bands are defined on a log scale, blue (exactly 1) is a thin tip and red (> 1000) owns the right portion. It starts at the local name-list size before the first guess (or at the daily clue's already-constrained count, since that clue is itself a hint), shows a small spinner beside the number from the moment a guess is submitted until its count resolves (when the pointer starts moving), and only ever shows a resolved count for the current guess — never a fallback that would jump the pointer toward the top. On conclusion it counts down to 1 (a win) or the real count (a loss) before the outcome is revealed.
+- Under the **Hint** button, a log-scale gradient bar (a single blue-to-grey count ramp, from the value 1 to 50 000) labelled **Possible cards:**, with a pointer that slides to the number of cards still matching the accumulated hints while the number visibly counts to it. Because the bands are defined on a log scale, the strong-blue tip (exactly 1) is narrow and the quiet grey tail (> 1000) owns the right portion. It starts at the local name-list size before the first guess (or at the daily clue's already-constrained count, since that clue is itself a hint), shows a small spinner beside the number from the moment a guess is submitted until its count resolves (when the pointer starts moving), and only ever shows a resolved count for the current guess — never a fallback that would jump the pointer toward the top. On conclusion it counts down to 1 (a win) or the real count (a loss) before the outcome is revealed.
 - The Hint button also opens a `https://scryfall.com/search/?q=…` link built from the same accumulated hints (so the count and the link always search the same set). It is enabled before the first guess, since the daily clue already yields a query; it is disabled only when there is nothing to search (once the game is over). A used hint marks the row of the guess it was taken **before** — the row still to be played — so a hint taken before the first guess marks the first row rather than being lost; that row always exists, because a hint cannot be taken after the final guess. Scryfall truncates `q` at ~1024 characters, cutting a long query mid-clause, so the query is kept within 1000 characters — the link **and** the count share one clamp that, only when over budget, drops only as many negated `o:` clauses as needed (longest first) and then the longest remaining clauses (never `f:v`/`not:reprint`). When clauses were dropped, a small note under the button says so.
 - Triggers the otag + card-name background download on load if a newer otag version is available than the cached one (§4.3).
 - Displays the current app/service-worker version in small print at the bottom (see §12).
@@ -185,8 +188,8 @@ At the end of a **daily** game (win or loss), show a summary that:
 - For each guess, a **weighted per-property similarity** in [0, 1]. Each property is compared on its own scale: the whole type line as one Sørensen–Dice over supertypes, types and subtypes; colors and keywords by Sørensen–Dice set overlap; mana value, power/toughness/loyalty/defense and release date by numeric distance (equal is 1, roughly halving every two points or eight years); mana costs by Sørensen–Dice over the symbol multiset (a light tiebreaker, since the symbols overlap with colors and mana value); oracle text by Sørensen–Dice over the displayed rules clauses — the same clause tokens the Oracle row renders, with reminder text removed and keywords split into their own row; rarity by rank proximity; layout exactly. The weighted mean gives type the most influence; stats and release date next; colors, mana value, keywords and oracle text after those; mana cost, rarity and layout the least. A property is counted when either card has it: a guess missing a property the target has contributes 0 while its weight stays in the denominator, so it is not divided by a smaller total. A property absent from both cards is skipped entirely.
 - A property present on only one card (e.g. a creature's P/T against a spell) contributes 0 rather than being dropped.
 - Converts the continuous score to **six discrete match levels**, labelled as a heat meter — **Cold, Cool, Warm, Hot, Blazing, Matched**: 1 < 0.30, 2 < 0.45, 3 < 0.60, 4 < 0.80, 5 ≥ 0.80. Level 6 is reserved for the answer itself (same oracle id, else same name), so a functional reprint with identical properties still reads 5/6. The feedback card shows the level as a six-block meter plus the tier word (no numeric `N/6`); a lost game's heading reads "Best match: Hot".
-- Renders each guess's level as a **horizontal bar of six emoji blocks**, with one filled block per level and a white empty tail — one row per guess.
-- Draws each row's filled blocks in the **color of that guess's number of still-matching cards** (blue = 1, green ≤ 10, yellow ≤ 100, orange ≤ 1000, red > 1000; dark = unknown) rather than appending a separate square, so the same color scheme as the Hint button's bar is carried by the bar itself. The last row uses the count after all guesses (1 on a win).
+- Renders each guess's level as a **horizontal bar of six blocks**, with one filled block per level and a muted empty tail — one row per guess. On screen the blocks are tinted by the same single-hue count scale as the Hint bar; the clipboard/emoji form uses six emoji squares instead.
+- Draws each row's filled blocks tinted by the same single-hue count scale as the Hint button's bar (strong blue when only a few cards remain, quiet grey as the field widens; muted when unknown) rather than appending a separate square, so the bar itself carries the count. Each on-screen row's `title` also spells out the raw count, so the tint is not the only carrier of that number. The clipboard/emoji form keeps the five hue squares (blue = 1, green ≤ 10, yellow ≤ 100, orange ≤ 1000, red > 1000; dark = unknown). The last row uses the count after all guesses (1 on a win).
 - Is copy-pasteable as a single shareable text block (the emoji bars) with a
   **Link** choice beside the normal copy button: **No link**, **Normal link**
   (the app URL), or **Challenge link** (the date title on the first line as
@@ -197,13 +200,13 @@ At the end of a **daily** game (win or loss), show a summary that:
   come from the same selected summary.
 - Flags guesses that **go against an earlier clue** (§3): a guess that carries a
   value a previous guess already ruled out, or that lacks a value a previous guess
-  established, has its offending property row highlighted on its feedback card,
-  with a ⚠️ badge next to the card name, and counts as a *mistake*. The summary
+  established, has its offending property row marked with a dashed amber rail,
+  with a `mistake` pill under the card name, and counts as a *mistake*. The summary
   reports the total ("Solved in N guesses
   with M mistakes"), and the copyable block marks each row ✅ (no contradiction)
   or ⚠️ (a mistake) at the end of the row, before the 🔮 hint marker. The yellow
-  warning sign matches the yellow accent that highlights the offending row on the
-  guess's feedback card. The check
+  warning sign matches the amber accent of the `mistake` pill and the offending
+  row on the guess's feedback card. The check
   reuses the same clue list the Hint button searches
   (`gatherHints`), so it adds no new information beyond what is already on
   screen; it is derived from the persisted guesses, so it needs no schema change
@@ -242,12 +245,12 @@ badge. The challenger's position is drawn on the count bar from the start, at
 the same initial count as the player's marker, then follows the player's stage. It is the
 same caret geometry inverted upward inside the track; the player's downward
 caret stays on top when the two overlap. Both move with the same 700 ms ease-out
-animation. A dedicated challenger colour (fuchsia on the night palette, darker
-on the day palette) marks every challenger indicator: the bar caret and legend,
+animation. A dedicated challenger colour (soft violet on the night palette, darker
+violet on the day palette) marks every challenger indicator: the bar caret and legend,
 the hint pill, the feedback label and badge, the result header, and the map
 dot/cell/key. `GuessFeedback` shows the challenger's match
-level beside the player's for the same guess and a `challenger ⚠️` badge beside
-the player's own mistake badge. A `challenger asked for a hint` pill appears
+level beside the player's for the same guess and a `challenger mistake` pill
+beside the player's own `mistake` pill. A `challenger asked for a hint` pill appears
 beside the Hint button when the challenger used a hint before the upcoming
 guess.
 

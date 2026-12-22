@@ -155,15 +155,15 @@ Pitfalls that make this silently lie:
     track, while the player's downward caret stays on top when they overlap.
     `HintBar` drives it with the same 700 ms ease-out animation as the player's
     number, with a you/challenger legend.
-  - A dedicated `--challenger` colour (fuchsia on the night palette, darker on
+  - A dedicated `--challenger` colour (soft violet on the night palette, darker on
     the day palette) is used by every challenger marker: the bar caret and
     legend, the hint pill, the feedback label and badge, the result header, and
     the map dot/cell/key. It sits outside the count gradient
     and is distinct from the blue crowd dots, the dark "you" dot and the red
     out-of-guesses mark.
   - `GuessFeedback` shows the challenger's `MatchMeter` beside the player's for
-    the same guess index and a `challenger ⚠️` badge beside the player's own
-    conflict badge. `GameBoard` shows a `challenger asked for a hint` pill beside
+    the same guess index and a `challenger mistake` pill beside the player's own
+    `mistake` pill. `GameBoard` shows a `challenger asked for a hint` pill beside
     the Hint button when the challenger's `hi` contains the upcoming guess
     index.
   - `ChallengeResult` compares **guesses, hints and mistakes as independent
@@ -189,7 +189,8 @@ Pitfalls that make this silently lie:
     challenger share a column, the challenger sits at the bottom and the player's
     dark dot stays on the top, so the two stay distinct. The map key and readout
     name the challenger, and the readout reports their result when their cell is
-    selected. The out-of-guesses key uses the same circular dot as the others.
+    selected. The out-of-guesses key uses a hollow ring, so it is distinct from
+    the filled crowd, you and challenger dots.
   - No backend or `/api/stats` change: opening a challenge adds no request, and
     challenge fields are never sent to the stats sink. Tests live in
     `tests/challenge.test.js`.
@@ -370,10 +371,12 @@ Pitfalls that make this silently lie:
     around 0.61 (level 4), near-reprints around 0.77–0.99 (levels 4–5); only the
     answer reaches 6. Retune the thresholds in `levelForScore`/`WEIGHTS`, not the
     UI.
-  - The share bar has one block per level, drawn in that guess's count color
-    (`SHARE_BLOCKS = MATCH_LEVELS`, deliberately independent of `MAX_GUESSES`). An
-    unresolved count uses ⬛ for filled blocks so the level stays visible against the
-    ⬜ empty tail.
+  - The share bar has one block per level (`SHARE_BLOCKS = MATCH_LEVELS`,
+    deliberately independent of `MAX_GUESSES`). On screen it is a quiet row of
+    six small blocks tinted by the count scale (see below), with the mistake and
+    hint markers beside it; the clipboard text keeps the emoji form, where an
+    unresolved count uses ⬛ for filled blocks so the level stays visible against
+    the ⬜ empty tail.
 
 - Comparison rows are normalized in `comparison.js` `line()`: `segments` is the single
   source of truth for display, and `correct`/`wrong` (the token lists `hints.js` and
@@ -502,20 +505,23 @@ Pitfalls that make this silently lie:
   by guess index and persist with the daily game; they surface in the share text
   (`buildShareText` colors each emoji row by its count). The `Hint` button itself
   is label-only.
-- **Count color scheme** (`game/countColors.js`): shared by the share summary
-  and the hint bar. Bands: blue = exactly 1, green ≤ 10, yellow ≤ 100, orange
-  ≤ 1000, red > 1000 (gray = unknown). In the end-game summary each guess row's
-  emoji bar is **drawn in that guess's count color** (the filled blocks are
-  🟦/🟩/🟨/🟧/🟥, gray when unknown), so the bar itself encodes the count — there
-  is no separate trailing square. The hint bar's gradient maps these colors onto
-  a log scale whose **left edge is 1** (the minimum possible count) up to
-  `MAX_COUNT` = 50 000, well past the ~35k name list, so a raw count near the
-  top is still visibly short of the right edge. Because a log scale spends a
-  decade per order of magnitude, the band widths follow the thresholds: blue
-  (a single value) is a thin tip at the far left, green starts almost
-  immediately, and red owns the last ~third — `bandEdges()`/`gradientStops()`
-  place each color flat across the middle of its band and blend to its neighbor
-  at the edges, rather than spreading the five colors evenly.
+- **Count color scheme** (`game/countColors.js`): one set of count bands (blue =
+  exactly 1, green ≤ 10, yellow ≤ 100, orange ≤ 1000, red > 1000; gray =
+  unknown) with two presentations. The clipboard/share **emoji** rows keep the
+  five hues (🟦/🟩/🟨/🟧/🟥) so the copied text stays legible without CSS. The
+  on-screen **hint bar and share rows** deliberately drop the rainbow and use a
+  single-hue **count scale** instead: strong blue at 1, fading through a muted
+  blue to a quiet warm grey at `MAX_COUNT` = 50 000 (well past the ~35k name
+  list). `countBand()` maps a count to its band; `scaleColor()` returns the
+  theme variable `--count-1..5` (or `--muted` when unknown), and
+  `scaleGradientStops()` reuses `bandEdges()`/`gradientStops()` so the bar and
+  the share rows agree on where each band sits. The log scale's **left edge is
+  1**, and a log scale spends a decade per order of magnitude, so the blue tip
+  is narrow and the grey tail owns the right side — `bandEdges()` places each
+  color flat across the middle of its band and blends to its neighbor at the
+  edges. The five hex `TIER_COLORS` remain only for the emoji/share-text path.
+  Each on-screen share row's `title` also spells out the raw count ("… · 37
+  cards left"), so the tint is not the only carrier of that number.
 - **HintBar animation** (`HintBar.svelte`): a **"Possible cards:"** label sits to
   the left of the bar. The **"N guesses left"** count sits under the bar
   (`guessesLeft`/`maxGuesses` props; hidden once the outcome is revealed) and its
@@ -572,17 +578,22 @@ Pitfalls that make this silently lie:
   (type/color/keyword/oracle/layout/rarity by name, mana by normalized cost,
   stats by coerced value, release date by direction) and returns, per row, the
   guess's offending segments/`mv` (an **excluded** conflict) plus the clue's own
-  values the guess **lacks** (`missing`). Excluded tokens keep their
-  strike-through but take the warning accent (`--warn-fg`); a missing value is
-  drawn as a dashed warning chip at the end of its row (e.g. a revealed
-  `Artifact` under the guess's type line, or the known mana value beside a
-  different one — the chip is the bare value, the row already prints `MV`), so
-  the row shows *why* it broke the clue. A directional release-date clue is a
-  bound, not a value, so it only ever produces an `excluded` conflict (a guess
-  on the wrong side of it); only an exact known date yields a chip. The row and
-  the ⚠️ badge use the same
-  accent, and no wording is added — every shown value came from a green token on
-  an earlier card, so nothing leaks. `power` and `toughness` are separate
+  values the guess **lacks** (`missing`). The four states form a fill × frame
+  system that survives greyscale: a match is a filled capsule with no visible
+  frame, a miss is an empty capsule with a dashed outline (not a
+  strike-through), an excluded token is a filled capsule with a **solid**
+  warning frame, and a missing value is a filled amber chip with a **dashed**
+  frame at the end of its row (the chip is the bare value; the row already
+  prints `MV`), so the row shows *why* it broke the clue. No state uses a
+  leading dot; the frame itself is the shape cue. The fills and frames live in
+  `src/lib/styles/feedbackTokens.css`, shared with `FeedbackLegend`; that
+  legend sits under the guess list and names Match / Miss / Mistake / Clue,
+  with a hover `title` and a tap-to-read detail line. A directional
+  release-date clue is a bound, not a value, so it only ever produces an
+  `excluded` conflict (a guess on the wrong side of it); only an exact known
+  date yields a chip. The row (a dashed rail and an amber label) and the
+  `mistake` pill use the same accent; the pill names the state, and every shown
+  value came from a green token on an earlier card, so nothing leaks. `power` and `toughness` are separate
   comparison rows (each with its own `pow=`/`tou=` hint), so a missing stat
   cannot land on the wrong axis. The
   endgame block prints "Solved in N guesses with M
@@ -617,7 +628,7 @@ Pitfalls that make this silently lie:
     for the daily pre-revealed clue (`game/reveal.js`), which is a real clue, so
     a first guess that lacks the revealed word is a mistake even though guess 0
     is otherwise never judged. `buildShareText` forwards it too, or a first guess
-    would read ⚠️ on the board and ✅ in the share text.
+    would show a `mistake` pill on the board and ✅ in the share text.
 
 - **Pre-revealed daily clue** (`lib/game/reveal.js`, backend spec §3.7): every
   daily answer carries `reveal: { property, value }` — one fact about the
@@ -715,6 +726,54 @@ Pitfalls that make this silently lie:
 
 
 - Emoji fonts may be missing in headless browsers (glyphs show as boxes) — not a bug.
+
+## Visual design
+
+`src/app.css` is the palette layer. `src/brand/tokens.css` is vendored from
+`barbuz.github.io` and only carries the shared display/mono fonts; the app maps
+them to `--font-display` / `--font-mono` and keeps body copy on a system UI
+stack. The look is **warm paper** in light mode and **near-black blue** in dark
+mode, with a single indigo accent.
+
+Colour is semantic, not decorative:
+
+- `--accent` (indigo) marks structure and interaction: the brand, the pre-revealed
+  clue word, match-meter blocks, focus rings, links, the player's map cell.
+- `--ok-*` (sage), `--warn-*` (amber) and `--bad-*` (rose) are status only:
+  matched values, contradictions, wrong values.
+- `--challenger` (violet) belongs to the challenge feature and nothing else.
+- The old count rainbow (blue/green/yellow/orange/red) is gone from the screen.
+  Counts use the single-hue `--count-1..5` ramp in `countColors.js`
+  (`scaleColor` / `scaleGradientStops`); the five hex `TIER_COLORS` survive only
+  for the emoji share text, where CSS is not available.
+- The position map is blue crowd dots, a dark "you" dot, a violet challenger dot,
+  and a hollow rose out-of-guesses ring — no per-column colours. The "you" and
+  challenger dots carry a 1px page-coloured halo so they read against a column
+  of blue crowd dots; the out-of-guesses mark is hollow so it does not depend on
+  hue.
+
+Surfaces are soft cards (`--radius-card`) on a hairline `--line` border; controls
+share `--radius-control`; dialogs use `--radius-lg` and `--shadow`. The header is
+a solid sticky bar (a `backdrop-filter` there would become the containing block
+for the fixed dialog backdrop). Don't introduce a new hue for a new feature:
+pick an existing semantic token, or add one only if it is genuinely a new
+meaning.
+
+Feedback tokens are shaped, not just coloured: a matched value is a filled
+capsule with no visible frame, a miss is an empty capsule with a dashed outline
+(no strike-through), a clue value the guess lacks is a filled amber capsule with
+a dashed frame, and a value that broke an earlier clue is a filled amber capsule
+with a solid frame. No pill or chip carries a leading dot; the frame is
+the shape cue. The card header gives
+the name its own line, with the `mistake` / `challenger mistake` pills on a
+second line beneath it, and the offending row a dashed amber rail. A
+`FeedbackLegend` under the guess list repeats the four swatches with labels
+and tap details, so the key is on the board as well as in the help dialog.
+
+Theme colours live in four places that must stay in sync: the `theme-color` meta
+and pre-paint script in `index.html`, `src/lib/stores/theme.js`, and the PWA
+manifest colours in `vite.config.js`.
+
 ## Feedback
 
 The footer's **report a bug** link goes to the hub's feedback page with

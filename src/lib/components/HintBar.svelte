@@ -1,14 +1,14 @@
 <script>
   /**
    * Horizontal gradient bar under the Hint button showing how many cards still
-   * match the gathered hints. The gradient runs the shared count-color scheme on
-   * a log scale from 1 to `MAX_COUNT` (see `game/countColors.js`), so the blue
-   * band is a thin tip and red fills the right. A pointer carrying the count
-   * slides to the matching position, and the number visibly counts up or down to
-   * the new value.
+   * match the gathered hints. The bar runs the shared on-screen count ramp on a
+   * log scale from 1 to `MAX_COUNT` (see `game/countColors.js`): strong blue
+   * when only a few cards remain, fading to a quiet grey as the field widens.
+   * A pointer carrying the count slides to the matching position, and the number
+   * visibly counts up or down to the new value.
    */
   import { onDestroy } from 'svelte';
-  import { logPosition, gradientStops, countColor } from '../game/countColors.js';
+  import { logPosition, scaleGradientStops, scaleColor } from '../game/countColors.js';
   import { remainingWeight } from '../game/remaining.js';
 
   /** Latest still-matching count, or null while it is still resolving. */
@@ -25,7 +25,7 @@
   export let ghost = null;
 
   // Gradient stops are static for a given scale; compute once.
-  const stops = gradientStops();
+  const stops = scaleGradientStops();
   const gradient = `linear-gradient(90deg, ${stops
     .map(([c, p]) => `${c} ${(p * 100).toFixed(2)}%`)
     .join(', ')})`;
@@ -127,7 +127,7 @@
   });
 
   $: value = ready ? shown.toLocaleString() : '…';
-  $: valueColor = ready ? countColor(shown) : 'var(--muted)';
+  $: valueColor = ready ? scaleColor(shown) : 'var(--muted)';
   $: ghostWhen = ghost
     ? ghost.index < 0
       ? 'at the start'
@@ -194,19 +194,19 @@
 <style>
   .hintbar-wrap {
     width: 100%;
-    max-width: 20rem;
-    margin: 0.5rem auto 0;
+    max-width: 21rem;
+    margin: 0.6rem auto 0;
   }
   .hintbar {
     display: flex;
     /* Align to the top so the label can be centred on the *track* (the bar
        itself), not on the whole widget including the number hanging below. */
     align-items: flex-start;
-    gap: 0.5rem;
+    gap: 0.55rem;
     width: 100%;
   }
   .remaining {
-    margin: 0.3rem 0 0;
+    margin: 0.35rem 0 0;
     text-align: center;
     font-size: 0.72rem;
     color: var(--muted);
@@ -218,9 +218,9 @@
   .label {
     flex: 0 0 auto;
     font-family: var(--font-mono);
-    font-size: 0.62rem;
+    font-size: 0.6rem;
     font-weight: 600;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--muted);
     white-space: nowrap;
@@ -239,9 +239,10 @@
     top: 0;
     left: 0;
     right: 0;
-    height: 0.55rem;
+    height: 0.5rem;
     border-radius: 999px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18);
   }
   .pointer {
     position: absolute;
@@ -266,7 +267,7 @@
     z-index: 1;
     display: flex;
     align-items: flex-end;
-    height: 0.55rem;
+    height: 0.5rem;
     transform: translateX(-50%);
     transition: left 0.12s linear;
     pointer-events: none;
@@ -277,7 +278,7 @@
     height: 0;
     border-left: 0.46rem solid transparent;
     border-right: 0.46rem solid transparent;
-    border-bottom: 0.5rem solid var(--challenger);
+    border-bottom: 0.45rem solid var(--challenger);
     filter: drop-shadow(0 0 1px var(--bg));
   }
   .legend {

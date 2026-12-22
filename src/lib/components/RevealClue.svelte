@@ -27,18 +27,21 @@
 
 <style>
   .reveal {
-    margin: 0.25rem 0 0.75rem;
+    margin: 0.25rem 0 1rem;
     text-align: center;
   }
   .text {
     margin: 0;
-    font-size: 1.1rem;
-    line-height: 1.35;
+    font-size: 1.12rem;
+    line-height: 1.4;
   }
   .word {
     color: var(--accent);
     font-weight: 700;
-    font-size: 1.15em;
+    font-size: 1.16em;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--accent) 35%, transparent);
+    text-underline-offset: 0.18em;
   }
   .word :global(.mana-img) {
     width: 1.15em;
