@@ -1,11 +1,11 @@
 <script>
   /**
    * Horizontal gradient bar under the Hint button showing how many cards still
-   * match the gathered hints. The bar runs the shared on-screen count ramp on a
-   * log scale from 1 to `MAX_COUNT` (see `game/countColors.js`): strong blue
-   * when only a few cards remain, fading to a quiet grey as the field widens.
-   * A pointer carrying the count slides to the matching position, and the number
-   * visibly counts up or down to the new value.
+   * match the gathered hints. The bar runs the shared muted count bands on a
+   * log scale from 1 to `MAX_COUNT` (see `game/countColors.js`): the same five
+   * hue families as the emoji export (blue, green, yellow, orange, red), muted
+   * so the bar stays calm. A pointer carrying the count slides to the matching
+   * position, and the number visibly counts up or down to the new value.
    */
   import { onDestroy } from 'svelte';
   import { logPosition, scaleGradientStops, scaleColor } from '../game/countColors.js';
@@ -194,7 +194,7 @@
 <style>
   .hintbar-wrap {
     width: 100%;
-    max-width: 21rem;
+    max-width: 24rem;
     margin: 0.6rem auto 0;
   }
   .hintbar {
@@ -208,7 +208,7 @@
   .remaining {
     margin: 0.35rem 0 0;
     text-align: center;
-    font-size: 0.72rem;
+    font-size: 0.76rem;
     color: var(--muted);
   }
   .remaining__count {
@@ -218,20 +218,20 @@
   .label {
     flex: 0 0 auto;
     font-family: var(--font-mono);
-    font-size: 0.6rem;
+    font-size: 0.64rem;
     font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--muted);
     white-space: nowrap;
     /* Match the track's height so the text is vertically centred on the bar. */
-    line-height: 0.55rem;
+    line-height: 0.7rem;
   }
   .bar {
     position: relative;
     flex: 1 1 auto;
     min-width: 0;
-    height: 2.1rem;
+    height: 2.35rem;
     overflow: visible;
   }
   .track {
@@ -239,7 +239,7 @@
     top: 0;
     left: 0;
     right: 0;
-    height: 0.5rem;
+    height: 0.7rem;
     border-radius: 999px;
     border: 1px solid var(--line);
     box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18);
@@ -267,7 +267,7 @@
     z-index: 1;
     display: flex;
     align-items: flex-end;
-    height: 0.5rem;
+    height: 0.7rem;
     transform: translateX(-50%);
     transition: left 0.12s linear;
     pointer-events: none;
@@ -278,7 +278,7 @@
     height: 0;
     border-left: 0.46rem solid transparent;
     border-right: 0.46rem solid transparent;
-    border-bottom: 0.45rem solid var(--challenger);
+    border-bottom: 0.6rem solid var(--challenger);
     filter: drop-shadow(0 0 1px var(--bg));
   }
   .legend {
@@ -318,15 +318,15 @@
     border-top: 0.5rem solid var(--fg);
   }
   .value {
-    margin-top: 0.1rem;
-    font-size: 0.78rem;
+    margin-top: 0.24rem;
+    font-size: 0.84rem;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     line-height: 1;
   }
   .value.pending {
     position: absolute;
-    top: 0.7rem;
+    top: 0.95rem;
     left: 50%;
     transform: translateX(-50%);
   }

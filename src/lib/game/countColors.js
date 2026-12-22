@@ -11,10 +11,11 @@
  * which is a *single value* (exactly 1), collapses to a thin tip at the far
  * left, green starts almost immediately, and the top band owns the right.
  *
- * Two presentations share that geometry: the five-hue `TIER_COLORS` for emoji
- * text, and the single-hue `SCALE_COLORS` for anything drawn with CSS. The
- * on-screen UI uses the calm scale; the emoji text keeps the hues because it
- * cannot rely on a stylesheet.
+ * Two presentations share that geometry: the five bright `TIER_COLORS` for
+ * emoji text, and the muted five-band `SCALE_COLORS` for anything drawn with
+ * CSS. The on-screen bands keep the same hue families as the emoji squares
+ * (blue, green, yellow, orange, red), so a count reads as the same band in both
+ * places, while the muted tones keep the bar from becoming a rainbow.
  */
 
 /** Left edge of the bar's log scale: the minimum possible count. */
@@ -54,9 +55,10 @@ export function countColor(n) {
 }
 
 /**
- * On-screen sequential ramp: one blue-to-grey family, strong when few cards
- * remain and quiet as the field widens. The variables are theme-aware (see
- * `app.css`), so the bar reads in both palettes without a second scheme.
+ * On-screen count bands: the same five hue families as the emoji export, in
+ * muted theme-aware tones. The band order still matches the emoji squares
+ * (blue, green, yellow, orange, red), so the bar and the copied text agree;
+ * the saturation stays low so the bar does not become a rainbow.
  */
 export const SCALE_COLORS = [
   'var(--count-1)',
@@ -113,8 +115,9 @@ export function gradientStops(min = MIN_COUNT, max = MAX_COUNT) {
 }
 
 /**
- * The same band geometry as `gradientStops`, drawn with the calm on-screen
- * ramp. The bands still mark the count thresholds; only the palette changes.
+ * The same band geometry as `gradientStops`, drawn with the muted on-screen
+ * bands. The bands still mark the count thresholds; the hue families match the
+ * emoji export.
  */
 export function scaleGradientStops(min = MIN_COUNT, max = MAX_COUNT) {
   const edges = bandEdges(min, max);

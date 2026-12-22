@@ -106,7 +106,7 @@ describe('on-screen scale', () => {
     expect(countBand(null)).toBe(null);
   });
 
-  it('draws the band with a theme variable, never a rainbow hex', () => {
+  it('draws the band with a theme variable matching the share band', () => {
     expect(scaleColor(1)).toBe('var(--count-1)');
     expect(scaleColor(30000)).toBe('var(--count-5)');
     expect(scaleColor(null)).toBe('var(--muted)');
