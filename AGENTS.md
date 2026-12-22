@@ -509,18 +509,25 @@ Pitfalls that make this silently lie:
   exactly 1, green ≤ 10, yellow ≤ 100, orange ≤ 1000, red > 1000; gray =
   unknown) with two presentations. The clipboard/share **emoji** rows keep the
   five bright hues (🟦/🟩/🟨/🟧/🟥) so the copied text stays legible without CSS.
-  The on-screen **hint bar and share rows** use the same five band order and
-  hue families as muted theme-aware tones (`--count-1..5`), so a band reads as
-  the same band in the bar and the copied text without going back to a full
-  rainbow. `countBand()` maps a count to its band; `scaleColor()` returns the
-  theme variable `--count-1..5` (or `--muted` when unknown), and
+  The on-screen **hint bar and share rows** use the same five hue families as
+  muted theme-aware tones (`--count-1..5`), so a band reads as the same band in
+  the bar and the copied text without going back to a full rainbow.
+  `countBand()` maps a count to its band; `scaleColor()` returns the theme
+  variable `--count-1..5` (or `--muted` when unknown), and
   `scaleGradientStops()` reuses `bandEdges()`/`gradientStops()` so the bar and
-  the share rows agree on where each band sits. The log scale's **left edge is
-  1**, and a log scale spends a decade per order of magnitude, so the blue tip
-  is narrow and the red tail owns the right side — `bandEdges()` places each
-  color flat across the middle of its band and blends to its neighbor at the
-  edges. The five bright hex `TIER_COLORS` remain only for the emoji/share-text
-  path.
+  the share rows agree on where each band sits. The **hint bar is drawn high →
+  low**: `MAX_COUNT` (50 000) at the left and 1 at the right, so the pointer
+  starts at the wide end and travels right as the field narrows; the share rows
+  keep the low → high band order. `barPosition()` mirrors `logPosition()` for
+  that display. Because a log scale spends a decade per order of magnitude, the
+  red tail owns the left side and the blue tip is a narrow sliver at the right.
+  `bandEdges()` places each color flat across the middle of its band and blends
+  to its neighbor at the edges. The hint bar draws the stops with
+  `linear-gradient(270deg, …)` and overlays a 50% page-colour wash
+  (`--count-wash`) that is transparent at the low-count (right) end and opaque
+  at the high-count (left) end, so the wide field is muted but its red band is
+  still readable. The five bright hex `TIER_COLORS` remain only for the
+  emoji/share-text path.
   Each on-screen share row's `title` also spells out the raw count ("… · 37
   cards left"), so the tint is not the only carrier of that number.
 - **HintBar animation** (`HintBar.svelte`): a **"Possible cards:"** label sits to
@@ -531,8 +538,12 @@ Pitfalls that make this silently lie:
   visible at a glance. A pointer slides to the latest count and the number
   **visibly counts up or down** to the new value (a ~0.7 s `requestAnimationFrame`
   ease-out; the pointer position is derived from the animated value so digits and
-  caret stay in lockstep). The jump can span tens of thousands, but only the ~42
-  painted frames are computed, so the cost is independent of the gap. While a
+  caret stay in lockstep). The bar runs high → low, so the pointer starts near
+  the left at the name-list size and travels right as the count falls; near
+  either end the value anchors its inner edge to the caret (rather than centring
+  on it) so a five-digit count cannot hang off the bar. The jump can span tens of
+  thousands, but only the ~42 painted frames are computed, so the cost is
+  independent of the gap. While a
   count query is in flight (`pending` from `GameBoard.svelte`'s `countPending`) a
   small **spinner** shows beside the number, from the moment a guess is submitted
   until its count resolves and the pointer starts moving — no minimum duration.
@@ -546,9 +557,10 @@ Pitfalls that make this silently lie:
   guess's count is resolving (or after it failed) it holds the most recent
   *resolved* count, so the bar only ever moves down into the true value — it never
   falls back to an older guess or the name-list size, which would make the pointer
-  jump toward the top when a backgrounded query failed and a later guess was made.
-  Before the first guess the bar starts at the local **name-list size**
-  (`ensureData()` length). On conclusion the board holds the outcome back while the
+  jump back toward the wide (left) end when a backgrounded query failed and a
+  later guess was made.
+  Before the first guess the bar starts at the local **name-list size** near the
+  left (`ensureData()` length). On conclusion the board holds the outcome back while the
   bar counts down to the fully-constrained count — 1 on a win (known without a
   request), or the real `countSearchResults()` value on a loss — then reveals it
   ~1.2 s later.

@@ -3,6 +3,7 @@ import {
   countColor,
   countBand,
   logPosition,
+  barPosition,
   bandEdges,
   gradientStops,
   scaleColor,
@@ -55,6 +56,23 @@ describe('logPosition', () => {
     // Red (> 1000) owns everything from the 1000 edge to the right.
     expect(logPosition(1000)).toBeLessThan(0.8);
     expect(1 - logPosition(1000)).toBeGreaterThan(0.2);
+  });
+});
+
+describe('barPosition', () => {
+  it('mirrors the log scale so the high-count end is on the left', () => {
+    expect(barPosition(MAX_COUNT)).toBeCloseTo(0, 6);
+    expect(barPosition(1)).toBeCloseTo(1, 6);
+    expect(barPosition(1)).toBeGreaterThan(barPosition(10));
+    expect(barPosition(10)).toBeGreaterThan(barPosition(1000));
+  });
+
+  it('clamps out-of-range counts and mirrors logPosition exactly', () => {
+    expect(barPosition(0.5)).toBe(1);
+    expect(barPosition(1_000_000)).toBe(0);
+    for (const n of [1, 2, 10, 84, 1000, 30000, MAX_COUNT]) {
+      expect(barPosition(n)).toBeCloseTo(1 - logPosition(n), 12);
+    }
   });
 });
 

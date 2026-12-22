@@ -55,6 +55,10 @@
   --count-3: #b5a25c;
   --count-4: #b98a63;
   --count-5: #b87070;
+
+  /* Half the page colour, used to mute the wide high-count end of the hint
+     bar while the low-count end stays clear. */
+  --count-wash: rgba(10, 14, 23, 0.5);
 }
 
 /* ---- day: the shared brand paper, with the app's calmer tints ---- */
@@ -66,6 +70,8 @@
   --count-3: #7d6820;
   --count-4: #9a6438;
   --count-5: #9a4f4b;
+
+  --count-wash: rgba(250, 248, 243, 0.5);
 
   --challenger: #7557c9;
 }

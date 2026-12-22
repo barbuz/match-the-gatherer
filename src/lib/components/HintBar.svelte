@@ -1,14 +1,15 @@
 <script>
   /**
    * Horizontal gradient bar under the Hint button showing how many cards still
-   * match the gathered hints. The bar runs the shared muted count bands on a
-   * log scale from 1 to `MAX_COUNT` (see `game/countColors.js`): the same five
-   * hue families as the emoji export (blue, green, yellow, orange, red), muted
-   * so the bar stays calm. A pointer carrying the count slides to the matching
-   * position, and the number visibly counts up or down to the new value.
+   * match the gathered hints. The bar is drawn high → low on a log scale:
+   * `MAX_COUNT` at the left, 1 at the right (see `game/countColors.js`). The
+   * five muted hue families match the emoji export, and a 50% page-background
+   * wash mutes the wide, high-count end so the pointer travels from a quiet
+   * field into the bright low-count end. A pointer carrying the count slides to
+   * the matching position, and the number visibly counts up or down.
    */
   import { onDestroy } from 'svelte';
-  import { logPosition, scaleGradientStops, scaleColor } from '../game/countColors.js';
+  import { barPosition, scaleGradientStops, scaleColor } from '../game/countColors.js';
   import { remainingWeight } from '../game/remaining.js';
 
   /** Latest still-matching count, or null while it is still resolving. */
@@ -24,9 +25,10 @@
   /** Challenger's marker: { count, index, finished } or null. */
   export let ghost = null;
 
-  // Gradient stops are static for a given scale; compute once.
+  // Gradient stops are static for a given scale; compute once. The bar runs
+  // high → low, so the low-count blue lands at the right.
   const stops = scaleGradientStops();
-  const gradient = `linear-gradient(90deg, ${stops
+  const gradient = `linear-gradient(270deg, ${stops
     .map(([c, p]) => `${c} ${(p * 100).toFixed(2)}%`)
     .join(', ')})`;
 
@@ -75,8 +77,10 @@
 
   // Slide the pointer proportionally to the animated value so its movement and
   // the digits stay in lockstep (the caret follows the number, not a jump).
-  $: if (ready) pos = logPosition(shown);
-  $: ghostPos = ghostShown != null ? logPosition(ghostShown) : null;
+  // `barPosition` mirrors the scale: the pointer starts at the high-count left
+  // and travels right as the count falls.
+  $: if (ready) pos = barPosition(shown);
+  $: ghostPos = ghostShown != null ? barPosition(ghostShown) : null;
 
   function animation(set) {
     let id = null;
@@ -142,7 +146,9 @@
   <div class="hintbar">
     <span class="label">Possible cards:</span>
     <div class="bar">
-      <div class="track" style={`background: ${gradient}`}></div>
+      <div class="track" style={`background: ${gradient}`}>
+        <span class="wash" aria-hidden="true"></span>
+      </div>
       {#if ghostPos != null}
         <div
           class="ghost"
@@ -156,7 +162,13 @@
         </div>
       {/if}
       {#if ready}
-        <div class="pointer" style={`left: ${(pos * 100).toFixed(3)}%`} title={`${shown.toLocaleString()} matching cards`}>
+        <div
+          class="pointer"
+          class:pointer--edge-left={pos < 0.1}
+          class:pointer--edge-right={pos > 0.9}
+          style={`left: ${(pos * 100).toFixed(3)}%`}
+          title={`${shown.toLocaleString()} matching cards`}
+        >
           <span class="caret" aria-hidden="true"></span>
           <span class="value" style={`color: ${valueColor}`}>
             {value}
@@ -242,7 +254,18 @@
     height: 0.7rem;
     border-radius: 999px;
     border: 1px solid var(--line);
+    overflow: hidden;
     box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18);
+  }
+  /* Global fade: the high-count (left) end is washed halfway back to the page
+     colour, while the low-count (right) end stays clear. The hue bands remain
+     readable at 50%; the pointer travels from the quiet wide end into colour. */
+  .wash {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(270deg, transparent, var(--count-wash));
   }
   .pointer {
     position: absolute;
@@ -256,6 +279,15 @@
        short easing so tiny frame jitter does not read as a stutter. */
     transition: left 0.12s linear;
     white-space: nowrap;
+  }
+  /* Near an end the number would hang off the bar, so anchor its inner edge to
+     the caret instead of centring it: at the left start the digits run right,
+     at the low-count goal they run left. The caret stays on the true count. */
+  .pointer--edge-left .value {
+    transform: translateX(50%);
+  }
+  .pointer--edge-right .value {
+    transform: translateX(-50%);
   }
   /* Challenger's marker: the same caret geometry, inverted upward and tucked
      inside the track. It sits under the player's downward caret so ours stays
