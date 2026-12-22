@@ -16,7 +16,7 @@
 }
 .val.wrong {
   color: var(--muted);
-  border: 1px dashed color-mix(in srgb, var(--danger) 48%, var(--line));
+  border: 1px dashed color-mix(in srgb, var(--danger) 55%, var(--line));
   padding: 0.06rem 0.32rem;
 }
 .val.wrong.mistake {

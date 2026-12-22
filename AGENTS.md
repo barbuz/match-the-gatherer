@@ -730,24 +730,29 @@ Pitfalls that make this silently lie:
 ## Visual design
 
 `src/app.css` is the palette layer. `src/brand/tokens.css` is vendored from
-`barbuz.github.io` and only carries the shared display/mono fonts; the app maps
-them to `--font-display` / `--font-mono` and keeps body copy on a system UI
-stack. The look is **warm paper** in light mode and **near-black blue** in dark
-mode, with a single indigo accent.
+`barbuz.github.io` and supplies the shared base palette (backgrounds, text,
+lines, accent, status hues, shadows) plus the display/mono fonts. The app keeps
+those base values and softens only the surfaces that would otherwise shout: a
+lower-opacity accent tint for large fills, muted semantic mixes for the
+feedback tokens, a violet challenger, and a sequential count ramp. The look is
+**warm paper** in light mode and **near-black blue** in dark mode, with the
+brand blue accent.
 
 Colour is semantic, not decorative:
 
-- `--accent` (indigo) marks structure and interaction: the brand, the pre-revealed
+- `--accent` (brand blue) marks structure and interaction: the brand, the pre-revealed
   clue word, match-meter blocks, focus rings, links, the player's map cell.
-- `--ok-*` (sage), `--warn-*` (amber) and `--bad-*` (rose) are status only:
-  matched values, contradictions, wrong values.
+- `--ok-*` (brand green), `--warn-*` (brand amber) and `--bad-*` (brand red) are
+  status only: matched values, contradictions, wrong values. Their fill and text
+  mixes are deliberately quieter than the raw brand hues, so large areas stay
+  calm.
 - `--challenger` (violet) belongs to the challenge feature and nothing else.
 - The old count rainbow (blue/green/yellow/orange/red) is gone from the screen.
   Counts use the single-hue `--count-1..5` ramp in `countColors.js`
   (`scaleColor` / `scaleGradientStops`); the five hex `TIER_COLORS` survive only
   for the emoji share text, where CSS is not available.
 - The position map is blue crowd dots, a dark "you" dot, a violet challenger dot,
-  and a hollow rose out-of-guesses ring — no per-column colours. The "you" and
+  and a hollow red out-of-guesses ring — no per-column colours. The "you" and
   challenger dots carry a 1px page-coloured halo so they read against a column
   of blue crowd dots; the out-of-guesses mark is hollow so it does not depend on
   hue.
