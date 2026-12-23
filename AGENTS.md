@@ -511,8 +511,8 @@ Pitfalls that make this silently lie:
   on-screen **hint bar** use the five bright `TIER_COLORS` (🟦/🟩/🟨/🟧/🟥); the
   bar overlays a 50% page-colour wash, so its high-count end is quiet while the
   low-count end stays bright. The on-screen **share rows** use the same bright
-  bands washed 80% toward the page colour (`bandColor()` into a `color-mix`), so
-  the compact result stays quiet without switching palettes.
+  bands washed 20% toward the page colour (`bandColor()` into a `color-mix`), so
+  they read as near-full colour while still sitting inside the page palette.
   `countBand()` maps a count to its band; `bandColor()` maps a band index to its
   bright hex, and `countColor()` is the count → bright hex helper. The **hint
   bar is drawn high → low**: `MAX_COUNT` (50 000) at the left and 1 at the
@@ -760,7 +760,7 @@ Colour is semantic, not decorative:
 - `--challenger` (violet) belongs to the challenge feature and nothing else.
 - Counts use the five bright bands `TIER_COLORS` in `countColors.js`
   (`gradientStops` / `countColor` / `bandColor`). The hint bar overlays a 50%
-  page-colour wash; the share rows wash the same bands 80% toward the page. The
+  page-colour wash; the share rows wash the same bands 20% toward the page. The
   band order and hue families match the emoji export (blue, green, yellow,
   orange, red), so the bar, share rows and copied text agree.
 - The position map is blue crowd dots, a dark "you" dot, a violet challenger dot,

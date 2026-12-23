@@ -17,10 +17,10 @@
  * and the share rows keep the low → high order.
  *
  * Two presentations share that geometry: the five bright `TIER_COLORS` for the
- * hint bar and the emoji text, and the same bright bands washed toward the page
- * colour for the on-screen share rows. The hint bar's 50% wash supplies its
- * quieting; the share rows use a deeper 80% wash because they are read as a
- * compact result, not a live gauge. Muting the bands as well would double up.
+ * hint bar and the emoji text, and the same bright bands washed lightly toward
+ * the page colour for the on-screen share rows. The hint bar's 50% wash
+ * supplies its quieting; the share rows use only a 20% wash so they read as
+ * near-full colour. Muting the bands as well would double up.
  */
 
 /** Minimum possible count: 1, the right edge of the drawn hint bar. */
