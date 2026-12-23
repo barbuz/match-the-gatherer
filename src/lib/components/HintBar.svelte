@@ -2,14 +2,15 @@
   /**
    * Horizontal gradient bar under the Hint button showing how many cards still
    * match the gathered hints. The bar is drawn high → low on a log scale:
-   * `MAX_COUNT` at the left, 1 at the right (see `game/countColors.js`). The
-   * five muted hue families match the emoji export, and a 50% page-background
-   * wash mutes the wide, high-count end so the pointer travels from a quiet
-   * field into the bright low-count end. A pointer carrying the count slides to
-   * the matching position, and the number visibly counts up or down.
+   * `MAX_COUNT` at the left, 1 at the right (see `game/countColors.js`). It
+   * carries the bright emoji band colours, so the 50% page-background wash over
+   * the wide, high-count end is what keeps the field quiet: the pointer travels
+   * from a washed wide end into the clear, bright low-count end. A pointer
+   * carrying the count slides to the matching position, and the number visibly
+   * counts up or down.
    */
   import { onDestroy } from 'svelte';
-  import { barPosition, scaleGradientStops, scaleColor } from '../game/countColors.js';
+  import { barPosition, countColor, gradientStops } from '../game/countColors.js';
   import { remainingWeight } from '../game/remaining.js';
 
   /** Latest still-matching count, or null while it is still resolving. */
@@ -26,8 +27,10 @@
   export let ghost = null;
 
   // Gradient stops are static for a given scale; compute once. The bar runs
-  // high → low, so the low-count blue lands at the right.
-  const stops = scaleGradientStops();
+  // high → low, so the low-count blue lands at the right. The bright bands are
+  // deliberate: the wash does the quieting, so muting the bands as well would
+  // double up.
+  const stops = gradientStops();
   const gradient = `linear-gradient(270deg, ${stops
     .map(([c, p]) => `${c} ${(p * 100).toFixed(2)}%`)
     .join(', ')})`;
@@ -131,7 +134,7 @@
   });
 
   $: value = ready ? shown.toLocaleString() : '…';
-  $: valueColor = ready ? scaleColor(shown) : 'var(--muted)';
+  $: valueColor = ready ? countColor(shown) : 'var(--muted)';
   $: ghostWhen = ghost
     ? ghost.index < 0
       ? 'at the start'

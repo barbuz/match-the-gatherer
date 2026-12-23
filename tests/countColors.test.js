@@ -2,13 +2,11 @@ import { describe, it, expect } from 'vitest';
 import {
   countColor,
   countBand,
+  bandColor,
   logPosition,
   barPosition,
   bandEdges,
   gradientStops,
-  scaleColor,
-  scaleGradientStops,
-  SCALE_COLORS,
   TIER_COLORS,
   MIN_COUNT,
   MAX_COUNT,
@@ -31,6 +29,14 @@ describe('countColor', () => {
   it('renders unknown counts gray', () => {
     expect(countColor(null)).toBe('#8b91a3');
     expect(countColor(undefined)).toBe('#8b91a3');
+  });
+});
+
+describe('bandColor', () => {
+  it('maps a band index directly to the bright band color', () => {
+    expect(bandColor(0)).toBe('#2f6bff');
+    expect(bandColor(4)).toBe('#d64545');
+    expect(bandColor(null)).toBe('#8b91a3');
   });
 });
 
@@ -122,19 +128,5 @@ describe('on-screen scale', () => {
     expect(countBand(101)).toBe(3);
     expect(countBand(1001)).toBe(4);
     expect(countBand(null)).toBe(null);
-  });
-
-  it('draws the band with a theme variable matching the share band', () => {
-    expect(scaleColor(1)).toBe('var(--count-1)');
-    expect(scaleColor(30000)).toBe('var(--count-5)');
-    expect(scaleColor(null)).toBe('var(--muted)');
-    expect(SCALE_COLORS.every((c) => c.startsWith('var(--count-'))).toBe(true);
-  });
-
-  it('reuses the band geometry for the calm gradient', () => {
-    const stops = scaleGradientStops();
-    expect(stops[0][0]).toBe(SCALE_COLORS[0]);
-    expect(stops[stops.length - 1][0]).toBe(SCALE_COLORS[SCALE_COLORS.length - 1]);
-    expect(stops.map(([, p]) => p)).toEqual(gradientStops().map(([, p]) => p));
   });
 });

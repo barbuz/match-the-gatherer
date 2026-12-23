@@ -5,8 +5,8 @@
  * Match the Gatherer keeps the shared barbuz/leo base palette from
  * `brand/tokens.css` and softens only the surfaces that would otherwise
  * shout: a lower-opacity accent tint for large fills, muted semantic mixes for
- * the feedback tokens, a violet for the challenger, and a muted five-band count
- * ramp whose hue families match the emoji export.
+ * the feedback tokens, a violet for the challenger, and a bright five-band
+ * count bar under a page-colour wash.
  *
  * The theme is a palette switch only: Exo 2 carries the display voice,
  * Instrument Sans the reading text, and JetBrains Mono the data, so it reads
@@ -48,14 +48,6 @@
   /* Large tinted surfaces stay quieter than the brand's 0.28 alpha. */
   --accent-soft: rgba(61, 123, 255, 0.16);
 
-  /* Match-count bands: the same five hue families as the emoji export
-     (blue, green, yellow, orange, red), but muted so the bar stays calm. */
-  --count-1: #6f93d6;
-  --count-2: #6f9f7a;
-  --count-3: #b5a25c;
-  --count-4: #b98a63;
-  --count-5: #b87070;
-
   /* Half the page colour, used to mute the wide high-count end of the hint
      bar while the low-count end stays clear. */
   --count-wash: rgba(10, 14, 23, 0.5);
@@ -64,12 +56,6 @@
 /* ---- day: the shared brand paper, with the app's calmer tints ---- */
 .face--leo {
   --accent-soft: rgba(29, 78, 216, 0.12);
-
-  --count-1: #4a6fb5;
-  --count-2: #467454;
-  --count-3: #7d6820;
-  --count-4: #9a6438;
-  --count-5: #9a4f4b;
 
   --count-wash: rgba(250, 248, 243, 0.5);
 

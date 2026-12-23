@@ -507,27 +507,25 @@ Pitfalls that make this silently lie:
   is label-only.
 - **Count color scheme** (`game/countColors.js`): one set of count bands (blue =
   exactly 1, green ≤ 10, yellow ≤ 100, orange ≤ 1000, red > 1000; gray =
-  unknown) with two presentations. The clipboard/share **emoji** rows keep the
-  five bright hues (🟦/🟩/🟨/🟧/🟥) so the copied text stays legible without CSS.
-  The on-screen **hint bar and share rows** use the same five hue families as
-  muted theme-aware tones (`--count-1..5`), so a band reads as the same band in
-  the bar and the copied text without going back to a full rainbow.
-  `countBand()` maps a count to its band; `scaleColor()` returns the theme
-  variable `--count-1..5` (or `--muted` when unknown), and
-  `scaleGradientStops()` reuses `bandEdges()`/`gradientStops()` so the bar and
-  the share rows agree on where each band sits. The **hint bar is drawn high →
-  low**: `MAX_COUNT` (50 000) at the left and 1 at the right, so the pointer
-  starts at the wide end and travels right as the field narrows; the share rows
-  keep the low → high band order. `barPosition()` mirrors `logPosition()` for
-  that display. Because a log scale spends a decade per order of magnitude, the
-  red tail owns the left side and the blue tip is a narrow sliver at the right.
-  `bandEdges()` places each color flat across the middle of its band and blends
-  to its neighbor at the edges. The hint bar draws the stops with
-  `linear-gradient(270deg, …)` and overlays a 50% page-colour wash
-  (`--count-wash`) that is transparent at the low-count (right) end and opaque
-  at the high-count (left) end, so the wide field is muted but its red band is
-  still readable. The five bright hex `TIER_COLORS` remain only for the
-  emoji/share-text path.
+  unknown) with two presentations. The clipboard/share **emoji** rows and the
+  on-screen **hint bar** use the five bright `TIER_COLORS` (🟦/🟩/🟨/🟧/🟥); the
+  bar overlays a 50% page-colour wash, so its high-count end is quiet while the
+  low-count end stays bright. The on-screen **share rows** use the same bright
+  bands washed 80% toward the page colour (`bandColor()` into a `color-mix`), so
+  the compact result stays quiet without switching palettes.
+  `countBand()` maps a count to its band; `bandColor()` maps a band index to its
+  bright hex, and `countColor()` is the count → bright hex helper. The **hint
+  bar is drawn high → low**: `MAX_COUNT` (50 000) at the left and 1 at the
+  right, so the pointer starts at the wide end and travels right as the field
+  narrows; the share rows keep the low → high band order. `barPosition()` mirrors
+  `logPosition()` for that display. Because a log scale spends a decade per order
+  of magnitude, the red tail owns the left side and the blue tip is a narrow
+  sliver at the right. `bandEdges()` places each color flat across the middle of
+  its band and blends to its neighbor at the edges. The hint bar draws the stops
+  with `linear-gradient(270deg, …)` and overlays a 50% page-colour wash
+  (`--count-wash`) that is transparent at the low-count (right) end and reaches
+  full 50% strength at the high-count (left) end, so the wide field is muted but
+  its red band is still readable.
   Each on-screen share row's `title` also spells out the raw count ("… · 37
   cards left"), so the tint is not the only carrier of that number.
 - **HintBar animation** (`HintBar.svelte`): a **"Possible cards:"** label sits to
@@ -747,9 +745,9 @@ Pitfalls that make this silently lie:
 lines, accent, status hues, shadows) plus the display/mono fonts. The app keeps
 those base values and softens only the surfaces that would otherwise shout: a
 lower-opacity accent tint for large fills, muted semantic mixes for the
-feedback tokens, a violet challenger, and a muted five-band count ramp whose
-hue families match the emoji export. The look is **warm paper** in light mode
-and **near-black blue** in dark mode, with the brand blue accent.
+feedback tokens, a violet challenger, and a bright five-band count bar under a
+50% page wash. The look is **warm paper** in light mode and **near-black blue**
+in dark mode, with the brand blue accent.
 
 Colour is semantic, not decorative:
 
@@ -760,10 +758,11 @@ Colour is semantic, not decorative:
   mixes are deliberately quieter than the raw brand hues, so large areas stay
   calm.
 - `--challenger` (violet) belongs to the challenge feature and nothing else.
-- Counts use the five muted bands `--count-1..5` in `countColors.js`
-  (`scaleColor` / `scaleGradientStops`). The band order and hue families match
-  the emoji export (blue, green, yellow, orange, red), so the bar and the copied
-  text agree; the bright `TIER_COLORS` remain only for the emoji share text.
+- Counts use the five bright bands `TIER_COLORS` in `countColors.js`
+  (`gradientStops` / `countColor` / `bandColor`). The hint bar overlays a 50%
+  page-colour wash; the share rows wash the same bands 80% toward the page. The
+  band order and hue families match the emoji export (blue, green, yellow,
+  orange, red), so the bar, share rows and copied text agree.
 - The position map is blue crowd dots, a dark "you" dot, a violet challenger dot,
   and a hollow red out-of-guesses ring — no per-column colours. The "you" and
   challenger dots carry a 1px page-coloured halo so they read against a column
