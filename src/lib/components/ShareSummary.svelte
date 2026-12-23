@@ -1,6 +1,7 @@
 <script>
-  /** Endgame result: quiet on-screen bars plus copy-to-clipboard share text (spec §11). */
+  /** Endgame result: washed bright on-screen bars plus copy-to-clipboard share text (spec §11). */
   import { formatShareText, shareSummary, SHARE_BLOCKS } from '../game/scoring.js';
+  import { bandColor } from '../game/countColors.js';
   import { buildChallengeUrl, challengeCta } from '../game/challenge.js';
   import { readShareMode, writeShareMode } from '../storage/sharePreference.js';
 
@@ -23,8 +24,12 @@
   export let challengeActive = false;
 
   let copied = false;
-  /** CSS custom property for a count band's on-screen color. */
-  const bandVar = (band) => (band == null ? 'var(--muted)' : `var(--count-${band + 1})`);
+  /** Bright band colour washed 80% toward the page (20% colour), so the compact
+   * result rows stay quiet while still using the same palette as the hint bar. */
+  const rowTint = (band) =>
+    band == null
+      ? 'var(--muted)'
+      : `color-mix(in srgb, ${bandColor(band)} 20%, var(--bg))`;
   /** The filled-block count is the match level; the tint is the count band, so
    * spell the raw count out for colour-blind readers. */
   const rowTitle = (block) =>
@@ -107,7 +112,7 @@
             <span
               class="cell"
               class:on={i < block.level}
-              style={i < block.level ? `--c: ${bandVar(block.band)}` : ''}
+              style={i < block.level ? `--c: ${rowTint(block.band)}` : ''}
             ></span>
           {/each}
         </span>

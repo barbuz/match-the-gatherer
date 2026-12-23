@@ -16,11 +16,11 @@
  * the field. `barPosition()` is the mirrored display position; `logPosition()`
  * and the share rows keep the low → high order.
  *
- * Two presentations share that geometry: the five bright `TIER_COLORS` for
- * emoji text, and the muted five-band `SCALE_COLORS` for anything drawn with
- * CSS. The on-screen bands keep the same hue families as the emoji squares
- * (blue, green, yellow, orange, red), so a count reads as the same band in both
- * places, while the muted tones keep the bar from becoming a rainbow.
+ * Two presentations share that geometry: the five bright `TIER_COLORS` for the
+ * hint bar and the emoji text, and the same bright bands washed toward the page
+ * colour for the on-screen share rows. The hint bar's 50% wash supplies its
+ * quieting; the share rows use a deeper 80% wash because they are read as a
+ * compact result, not a live gauge. Muting the bands as well would double up.
  */
 
 /** Minimum possible count: 1, the right edge of the drawn hint bar. */
@@ -54,30 +54,14 @@ export function countBand(n) {
   return TIERS.length - 1;
 }
 
-/** Hex color for a match count (null/undefined → gray, count still unknown). */
-export function countColor(n) {
-  const band = countBand(n);
+/** Hex color for a band index (0–4); gray when the band is unknown. */
+export function bandColor(band) {
   return band == null ? '#8b91a3' : TIER_COLORS[band];
 }
 
-/**
- * On-screen count bands: the same five hue families as the emoji export, in
- * muted theme-aware tones. The band order still matches the emoji squares
- * (blue, green, yellow, orange, red), so the bar and the copied text agree;
- * the saturation stays low so the bar does not become a rainbow.
- */
-export const SCALE_COLORS = [
-  'var(--count-1)',
-  'var(--count-2)',
-  'var(--count-3)',
-  'var(--count-4)',
-  'var(--count-5)',
-];
-
-/** CSS color for a count on the on-screen ramp (unknown → muted). */
-export function scaleColor(n) {
-  const band = countBand(n);
-  return band == null ? 'var(--muted)' : SCALE_COLORS[band];
+/** Hex color for a match count (null/undefined → gray, count still unknown). */
+export function countColor(n) {
+  return bandColor(countBand(n));
 }
 
 /**
@@ -128,24 +112,6 @@ export function gradientStops(min = MIN_COUNT, max = MAX_COUNT) {
     const pad = (hi - lo) / 5;
     stops.push([TIER_COLORS[i], lo + pad]);
     stops.push([TIER_COLORS[i], hi - pad]);
-  }
-  return stops;
-}
-
-/**
- * The same band geometry as `gradientStops`, drawn with the muted on-screen
- * bands. The bands still mark the count thresholds; the hue families match the
- * emoji export. The hint bar draws them right → left (`270deg`).
- */
-export function scaleGradientStops(min = MIN_COUNT, max = MAX_COUNT) {
-  const edges = bandEdges(min, max);
-  const stops = [];
-  for (let i = 0; i < SCALE_COLORS.length; i++) {
-    const lo = edges[i];
-    const hi = edges[i + 1];
-    const pad = (hi - lo) / 5;
-    stops.push([SCALE_COLORS[i], lo + pad]);
-    stops.push([SCALE_COLORS[i], hi - pad]);
   }
   return stops;
 }
