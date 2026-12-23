@@ -24,12 +24,12 @@
   export let challengeActive = false;
 
   let copied = false;
-  /** Bright band colour washed 80% toward the page (20% colour), so the compact
-   * result rows stay quiet while still using the same palette as the hint bar. */
+  /** Bright band colour washed 20% toward the page (80% colour), so the rows
+   * read as near-full colour while still sitting inside the page palette. */
   const rowTint = (band) =>
     band == null
       ? 'var(--muted)'
-      : `color-mix(in srgb, ${bandColor(band)} 20%, var(--bg))`;
+      : `color-mix(in srgb, ${bandColor(band)} 80%, var(--bg))`;
   /** The filled-block count is the match level; the tint is the count band, so
    * spell the raw count out for colour-blind readers. */
   const rowTitle = (block) =>
