@@ -12,6 +12,11 @@
       cls: 'missing',
       detail: 'A value an earlier clue established that this guess lacks.',
     },
+    {
+      label: 'Count',
+      cls: 'count',
+      detail: 'How many of the guessed values are on the target — not which ones.',
+    },
   ];
 
   let detail = '';

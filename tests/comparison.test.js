@@ -205,12 +205,17 @@ describe('compareCards — sets', () => {
     expect(byKey(compareCards(guess, target), 'colors').status).toBe('correct');
   });
 
-  it('overlapping colors are wrong with matching values first', () => {
+  it('overlapping colors are a count, not per-colour verdicts', () => {
     const guess = makeCard({ name: 'A', oracle_id: 'g1', colors: ['R', 'W'] });
     const colors = byKey(compareCards(guess, target), 'colors');
-    expect(colors.status).toBe('wrong');
-    expect(colors.correct).toEqual(['R']);
-    expect(colors.wrong).toEqual(['W']);
+    expect(colors.status).toBe('count');
+    expect(colors.correct).toEqual([]);
+    expect(colors.wrong).toEqual([]);
+    expect(colors.colorCount).toEqual({ shared: 1, total: 2 });
+    expect(colors.segments).toEqual([
+      { text: 'R', count: true },
+      { text: 'W', count: true },
+    ]);
   });
 
   it('single type line combines supertypes, types and subtypes', () => {
@@ -719,7 +724,26 @@ describe('compareCards — layout', () => {
     ]);
   });
 
-  it('color row phrases per-face colors with a // separator', () => {
+  it('color row phrases per-face colors with a // separator when determined', () => {
+    const split = makeCard({
+      name: 'Fire // Ice',
+      layout: 'split',
+      card_faces: [
+        { name: 'Fire', colors: ['R'] },
+        { name: 'Ice', colors: ['U'] },
+      ],
+    });
+    const colors = byKey(compareCards(split, makeCard({ colors: ['R', 'U'] })), 'colors');
+    expect(colors.status).toBe('correct');
+    expect(colors.colorCount).toEqual({ shared: 2, total: 2 });
+    expect(colors.segments).toEqual([
+      { text: 'R', status: 'correct' },
+      { sep: true, text: '//' },
+      { text: 'U', status: 'correct' },
+    ]);
+  });
+
+  it('a partial split guess shows the union with a count, not per-face verdicts', () => {
     const split = makeCard({
       name: 'Fire // Ice',
       layout: 'split',
@@ -729,10 +753,11 @@ describe('compareCards — layout', () => {
       ],
     });
     const colors = byKey(compareCards(split, makeCard({ colors: ['R'] })), 'colors');
+    expect(colors.status).toBe('count');
+    expect(colors.colorCount).toEqual({ shared: 1, total: 2 });
     expect(colors.segments).toEqual([
-      { text: 'R', status: 'correct' },
-      { sep: true, text: '//' },
-      { text: 'U', status: 'wrong' },
+      { text: 'R', count: true },
+      { text: 'U', count: true },
     ]);
   });
 
@@ -810,12 +835,28 @@ describe('compareCards — layout', () => {
     const vsColorlessGuess = byKey(compareCards(makeCard({ name: 'G', colors: [] }), elbrus), 'colors');
     expect(vsColorlessGuess.segments).toEqual([{ text: 'colorless', status: 'correct' }]);
 
-    // The mixed-face guess renders per face: colorless // B.
+    // A partial mixed-face row is a count over the union: 1 of 2, not which.
     const vsColorlessTarget = byKey(compareCards(elbrus, makeCard({ name: 'T', colors: [] })), 'colors');
+    expect(vsColorlessTarget.status).toBe('count');
+    expect(vsColorlessTarget.colorCount).toEqual({ shared: 1, total: 2 });
     expect(vsColorlessTarget.segments).toEqual([
+      { text: 'colorless', count: true },
+      { text: 'B', count: true },
+    ]);
+
+    // When both tokens are present the row is determined and keeps the faces.
+    const mixedTarget = makeCard({
+      name: 'Mixed target',
+      colors: undefined,
+      card_faces: [{ name: 'T', colors: [] }, { name: 'U', colors: ['B'] }],
+    });
+    const vsMixed = byKey(compareCards(elbrus, mixedTarget), 'colors');
+    expect(vsMixed.status).toBe('correct');
+    expect(vsMixed.colorCount).toEqual({ shared: 2, total: 2 });
+    expect(vsMixed.segments).toEqual([
       { text: 'colorless', status: 'correct' },
       { sep: true, text: '//' },
-      { text: 'B', status: 'wrong' },
+      { text: 'B', status: 'correct' },
     ]);
   });
 

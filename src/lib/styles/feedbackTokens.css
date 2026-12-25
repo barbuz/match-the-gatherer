@@ -31,3 +31,10 @@
   border-radius: 0.35rem;
   background: var(--warn-bg);
 }
+/* Part of a count: the row says how many guessed values are on the target, not
+   which. A plain value with a dotted frame (no fill, no verdict). */
+.val.count {
+  color: var(--muted);
+  border: 1px dotted color-mix(in srgb, var(--accent) 45%, var(--line));
+  padding: 0.06rem 0.32rem;
+}

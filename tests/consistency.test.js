@@ -36,6 +36,14 @@ describe('findGuessConflicts — excluded (guess carries a ruled-out value)', ()
     expect(kindOf(hint, card({ type_line: 'Creature — Goblin' }))).toBe(null);
   });
 
+  it('a partial colour count cannot be contradicted', () => {
+    // "One of W/U is on the target" says nothing about either colour, so no
+    // single card can break it (only a 0/all count expands to per-colour facts).
+    expect(kindOf({ kind: 'colorCount', set: ['W', 'U'], count: 1 }, card({ colors: ['W'] }))).toBe(null);
+    expect(kindOf({ kind: 'colorCount', set: ['W', 'U'], count: 1 }, card({ colors: ['B'] }))).toBe(null);
+    expect(kindOf({ kind: 'colorSets', sets: ['W', 'U'] }, card({ colors: ['B'] }))).toBe(null);
+  });
+
   it('flags an excluded color and an excluded keyword', () => {
     expect(kindOf({ kind: 'color', value: 'U', negated: true }, card({ colors: ['U'] }))).toBe('excluded');
     expect(kindOf({ kind: 'color', value: 'U', negated: true }, card({ colors: ['R'] }))).toBe(null);

@@ -14,6 +14,128 @@ import { statValue } from './comparison.js';
 
 const PLACEHOLDER = '—';
 
+const COLOR_ORDER = ['W', 'U', 'B', 'R', 'G'];
+
+/** All 32 five-colour target sets, as WUBRG-ordered strings (`''` = none). */
+function allColorSets() {
+  const out = [];
+  for (let mask = 0; mask < 32; mask += 1) {
+    let s = '';
+    for (let i = 0; i < COLOR_ORDER.length; i += 1) {
+      if (mask & (1 << i)) s += COLOR_ORDER[i];
+    }
+    out.push(s);
+  }
+  return out;
+}
+
+function combinations(list, k) {
+  const out = [];
+  const walk = (start, cur) => {
+    if (cur.length === k) {
+      out.push([...cur]);
+      return;
+    }
+    for (let i = start; i < list.length; i += 1) {
+      cur.push(list[i]);
+      walk(i + 1, cur);
+      cur.pop();
+    }
+  };
+  walk(0, []);
+  return out;
+}
+
+/** One exact target colour set: `(c:w c:u -c:b -c:r -c:g)`. */
+function colorGroup(setString) {
+  const set = new Set(String(setString).toUpperCase());
+  return `(${COLOR_ORDER.map((c) => `${set.has(c) ? '' : '-'}c:${c.toLowerCase()}`).join(' ')})`;
+}
+
+function colorSetsClause(sets) {
+  const groups = (sets ?? []).map(colorGroup);
+  if (groups.length === 0) return null;
+  return groups.length === 1 ? groups[0] : `(${groups.join(' or ')})`;
+}
+
+/** Five-colour target sets on which exactly `count` of `colors` appear. */
+function colorSetsForCount(colors, count) {
+  const set = new Set(colors);
+  return allColorSets().filter((s) => [...set].filter((c) => s.includes(c)).length === count);
+}
+
+/**
+ * Compact "at least `count` … and at most `count`" form. Each k-subset is a
+ * branch, each (k+1)-subset an exclusion. Returns null when it would need more
+ * than Scryfall's 20 nested conditions.
+ */
+function compactColorCount(colors, count) {
+  if (colors.length === 0) return null;
+  const parts = [];
+  let nested = 1; // the whole condition
+  if (count > 0) {
+    const branches = combinations(colors, count).map((H) => {
+      const cl = H.map((c) => `c:${c.toLowerCase()}`);
+      return cl.length > 1 ? `(${cl.join(' ')})` : cl[0];
+    });
+    if (branches.length > 1) {
+      parts.push(`(${branches.join(' or ')})`);
+      nested += branches.length;
+    } else {
+      parts.push(branches[0]);
+      nested += 1;
+    }
+  }
+  if (count < colors.length) {
+    const groups = combinations(colors, count + 1).map(
+      (H) => `(${H.map((c) => `-c:${c.toLowerCase()}`).join(' or ')})`,
+    );
+    parts.push(...groups);
+    nested += groups.length;
+  }
+  return nested <= 20 ? { clause: parts.join(' '), nested } : null;
+}
+
+/** Exact-set OR over the possible five-colour target sets, if it fits. */
+function exactColorCount(colors, count) {
+  const sets = colorSetsForCount(colors, count);
+  const clause = colorSetsClause(sets);
+  const nested = sets.length + (sets.length > 1 ? 1 : 0);
+  return clause && nested <= 20 ? { clause, nested } : null;
+}
+
+/** Shortest valid clause for "exactly `count` of `colors` are on the target". */
+function colorCountFor(colors, count) {
+  const candidates = [compactColorCount(colors, count), exactColorCount(colors, count)].filter(Boolean);
+  if (candidates.length === 0) return null;
+  candidates.sort((a, b) => a.clause.length - b.clause.length);
+  return candidates[0];
+}
+
+/**
+ * Clause for a partial colour count. A mixed guess (a colourless face plus
+ * colours) counts the colourless token too, so it splits into the
+ * "target has a colourless face" and "target has none" branches.
+ */
+function colorCountClause(setTokens, count) {
+  const tokens = (setTokens ?? []).map((t) => String(t));
+  const hasColorless = tokens.some((t) => t.toLowerCase() === 'colorless');
+  const colors = tokens.filter((t) => t.toLowerCase() !== 'colorless').map((t) => t.toUpperCase());
+  if (!hasColorless) return colorCountFor(colors, count);
+  const withColorless = count - 1 >= 0 ? colorCountFor(colors, count - 1) : null;
+  const withoutColorless = count <= colors.length ? colorCountFor(colors, count) : null;
+  const branches = [];
+  if (withColorless) branches.push(`(c:colorless ${withColorless.clause})`);
+  if (withoutColorless) branches.push(`(-c:colorless ${withoutColorless.clause})`);
+  if (branches.length === 0) return null;
+  const nested = 1 + (withColorless?.nested ?? 0) + (withoutColorless?.nested ?? 0);
+  if (nested > 20) return null;
+  return {
+    clause: branches.length === 1 ? branches[0] : `(${branches.join(' or ')})`,
+    nested,
+  };
+}
+
 /** Hint-shaped value for a guessed-but-wrong property. */
 function negate(hint) {
   return { ...hint, negated: true };
@@ -119,13 +241,23 @@ export function gatherHints(guesses, baseHints = []) {
           break;
         }
         case 'colors': {
-          // Never pin the exact set with `c=`: a fully matched row only means
-          // every guessed color is on the target, not that they are the only
-          // colors, so `c=` would over-constrain (a B,G row against a B,G,U
-          // target must not exclude U). Emit contains hints per color instead.
-          // `colorless` is an ordinary token under Scryfall's per-face `c:`
-          // semantics (`c:colorless` matches a card with any colorless face),
-          // so it becomes a normal clause too.
+          // A partial row carries a count, not per-colour verdicts: the player
+          // knows how many guessed colours are on the target, not which. It
+          // becomes one disjunctive clause over the possible colour sets.
+          const cc = r.colorCount;
+          const counted = (r.segments ?? []).filter((s) => s.count).map((s) => s.text);
+          if (cc && cc.shared > 0 && cc.shared < cc.total && counted.length === cc.total) {
+            push({
+              kind: 'colorCount',
+              value: `${cc.shared}:${[...counted].sort().join('')}`,
+              set: counted,
+              count: cc.shared,
+            });
+            break;
+          }
+          // Fully determined (all guessed colours present or all absent): the
+          // per-colour verdicts are derivable, so keep the contains hints that
+          // also drive the mistake check. `colorless` is an ordinary token.
           pushSetValues(r.correct ?? [], 'color');
           pushSetValues(r.wrong ?? [], 'color', true);
           break;
@@ -209,6 +341,41 @@ export function gatherHints(guesses, baseHints = []) {
     }
   }
 
+  // Each partial colour count is a nested group, and Scryfall allows at most
+  // 20 nested conditions per query. With two or more counts, fold every
+  // five-colour constraint into one exact set-list (at most 16 sets after any
+  // one count). Mixed colourless+colour counts are rare; when more than one
+  // count is present they are dropped from the fold, which only broadens the
+  // query — the answer is never excluded.
+  const colorCounts = hints.filter((h) => h.kind === 'colorCount');
+  if (colorCounts.length >= 2) {
+    const usable = colorCounts.filter(
+      (h) => !(h.set ?? []).some((t) => String(t).toLowerCase() === 'colorless'),
+    );
+    hints = hints.filter((h) => h.kind !== 'colorCount' || usable.includes(h));
+    if (usable.length >= 2) {
+      let survivors = allColorSets();
+      for (const h of hints) {
+        if (h.kind === 'color' && String(h.value).toLowerCase() === 'colorless') continue;
+        if (h.kind === 'color') {
+          const c = String(h.value).toUpperCase();
+          survivors = survivors.filter((s) => (h.negated ? !s.includes(c) : s.includes(c)));
+        } else if (h.kind === 'colorCount') {
+          const set = new Set((h.set ?? []).map((t) => String(t).toUpperCase()));
+          survivors = survivors.filter(
+            (s) => [...set].filter((c) => s.includes(c)).length === h.count,
+          );
+        }
+      }
+      if (survivors.length > 0) {
+        hints = hints.filter(
+          (h) => h.kind !== 'colorCount' && !(h.kind === 'color' && String(h.value).toLowerCase() !== 'colorless'),
+        );
+        hints.push({ kind: 'colorSets', value: survivors.join('|'), sets: survivors });
+      }
+    }
+  }
+
   // A pinned scalar (exact mana cost / mana value / power / toughness /
   // loyalty) already equals the target: negated inequalities for the same
   // property carry no extra information (rule 1) and are dropped.
@@ -258,6 +425,15 @@ export function hintToClause(hint,) {
       return `${negated ? '-' : ''}t:${quoteIfNeeded(String(value).toLowerCase())}`;
     case 'color':
       return `${negated ? '-' : ''}c:${quoteIfNeeded(String(value).toLowerCase())}`;
+    case 'colorCount': {
+      // Partial colour row: exactly `count` of the guessed tokens are on the
+      // target, but not which. Expands to a set-list or a compact at-least /
+      // at-most expression, whichever is shorter and fits the nested limit.
+      const built = colorCountClause(hint.set, hint.count);
+      return built?.clause ?? null;
+    }
+    case 'colorSets':
+      return colorSetsClause(hint.sets);
     case 'keyword':
       // `kw:` matches by keyword name; values come from `card.keywords` (which
       // Scryfall treats as the keyword vocabulary), so they are valid. Guard the
@@ -335,7 +511,13 @@ function clampClauses(hints) {
     const clause = hintToClause(hint);
     if (!clause || seen.has(clause)) continue; // collapse redundant duplicates
     seen.add(clause);
-    all.push({ clause, negatedOracle: !!(hint?.negated && hint.kind === 'oracle') });
+    all.push({
+      clause,
+      negatedOracle: !!(hint?.negated && hint.kind === 'oracle'),
+      // The colour count/set-list is the one clause that carries the whole
+      // colour clue; drop other long clauses before it.
+      colorGroup: hint?.kind === 'colorCount' || hint?.kind === 'colorSets',
+    });
   }
   for (const required of REQUIRED_CLAUSES) {
     if (!seen.has(required)) {
@@ -351,11 +533,12 @@ function clampClauses(hints) {
 
   const kept = [...all];
   let dropped = 0;
-  const dropLongest = (predicate) => {
+  const dropLongest = (predicate, includeColor = false) => {
     let longestIndex = -1;
     for (let i = 0; i < kept.length; i += 1) {
       const item = kept[i];
       if (REQUIRED_CLAUSES.includes(item.clause) || !predicate(item)) continue;
+      if (item.colorGroup && !includeColor) continue;
       if (longestIndex === -1 || item.clause.length > kept[longestIndex].clause.length) {
         longestIndex = i;
       }
@@ -368,9 +551,13 @@ function clampClauses(hints) {
 
   // Negated `o:` is the biggest length contributor and the least informative
   // hint, so sacrifice those before anything else — but only as many as needed.
+  // The colour group is last: it is the whole colour clue, so drop every other
+  // overlong clause before it.
   while (joined(kept).length > MAX_QUERY_LENGTH) {
     if (dropLongest((item) => item.negatedOracle)) continue;
-    if (!dropLongest(() => true)) break;
+    if (dropLongest(() => true)) continue;
+    if (dropLongest(() => true, true)) continue;
+    break;
   }
   return { clauses: kept.map((x) => x.clause), dropped, truncated: dropped > 0 };
 }
