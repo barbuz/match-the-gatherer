@@ -77,9 +77,9 @@
   </div>
   <div class="lines">
     {#each entry.results as r (r.key)}
-      <div class="line {r.status}" class:conflict={conflictRows.has(r.key)}>
+      <div class="line {r.status}" class:conflict={conflictRows.has(r.key)} class:count={r.status === 'count'}>
         <span class="prop-label" class:absent={r.absentOnTarget}>{r.label}</span>
-        <span class="values seg-values" class:mana={r.key === 'mana'} class:oracle={r.key === 'oracle'} class:keywords={r.key === 'keywords'}>
+        <span class="values seg-values" class:mana={r.key === 'mana'} class:oracle={r.key === 'oracle'} class:keywords={r.key === 'keywords'} class:count-group={r.status === 'count'}>
           {#each r.segments as seg, i (i)}
             {#if seg.break}
               <span class="line-break" aria-hidden="true"></span>
@@ -113,6 +113,8 @@
               {:else}
                 <span class="val {seg.status}" class:mistake={conflictMarks[r.key]?.segments.has(i)}>{seg.text}</span>
               {/if}
+            {:else if seg.count}
+              <span class="val count">{seg.text}</span>
             {:else if seg.status}
               <span class="val {seg.status}" class:mistake={conflictMarks[r.key]?.segments.has(i)}>{seg.text}</span>
             {:else}
@@ -143,6 +145,11 @@
             {/if}
           {/each}
         </span>
+        {#if r.colorCount && r.colorCount.total > 1}
+          <span class="color-count" class:partial={r.status === 'count'}>
+            <strong>{r.colorCount.shared}</strong> of {r.colorCount.total}{' '}{#if r.status === 'count'}shared · which unknown{:else if r.colorCount.shared === 0}· none of these{:else}· all of these{/if}
+          </span>
+        {/if}
         {#if r.noteBold && !exactReleaseKnown}
           <span class="note" class:warn={releasedBound}
             >{r.noteLead}<strong>{r.noteBold}</strong>{#if releasedBound}{` than ${releasedBound.value}`}{/if}</span
@@ -336,6 +343,26 @@
   .values.seg-values {
     gap: 0.3em;
     align-items: baseline;
+  }
+  /* A partial colour row is one group fact: plain dotted chips inside a soft
+     group, with the shared count pushed to the right of the row. */
+  .values.seg-values.count-group {
+    background: color-mix(in srgb, var(--accent) 4%, transparent);
+    border-radius: 0.4rem;
+    padding: 0.08rem 0.2rem;
+  }
+  .color-count {
+    flex: 0 0 auto;
+    margin-left: auto;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+  .color-count strong {
+    color: var(--accent);
+    font-size: 0.66rem;
   }
   .values.seg-values .dash, .values.seg-values .pt-sep, .values.seg-values .sep {
     padding: 0 0.25rem;

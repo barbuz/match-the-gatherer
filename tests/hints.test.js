@@ -75,8 +75,8 @@ describe('gatherHints', () => {
         // MV was wrong, so `mv!=5` stands in for the whole cost line: no
         // `mana!={4}{R}` survives (it would add nothing).
         { kind: 'manaValue', value: '5', negated: true },
-        { kind: 'color', value: 'R', negated: false },             // matching guessed color
-        { kind: 'color', value: 'W', negated: true }, // non-matching guessed color
+        // One of the two guessed colours is on the target, but not which.
+        { kind: 'colorCount', set: ['R', 'W'], count: 1, value: '1:RW' },
         { kind: 'type', value: 'Artifact', negated: true }, // supertype guessed but not on target
         { kind: 'type', value: 'Creature', negated: false },        // shared type token
         { kind: 'type', value: 'Golem', negated: true },
@@ -465,12 +465,14 @@ it('emits a negated exact-cost hint on a same-MV different-cost wrong line', () 
     const entries = [chromanticore, gitrog, norman].map((card) => guessEntry(card, target));
     const hints = gatherHints(entries);
 
-    for (const c of ['B', 'G', 'U']) {
-      expect(hints).toContainEqual({ kind: 'color', value: c, negated: false });
-    }
-    for (const c of ['R', 'W']) {
-      expect(hints).toContainEqual({ kind: 'color', value: c, negated: true });
-    }
+    // With two partial counts the colour constraints fold into one exact
+    // set-list. The count clues cannot separate BGU from BGR (the target is
+    // BGU), so both survive; the link still contains the shared/negated
+    // colours and never pins an exact set with `c=`.
+    const sets = hints.find((h) => h.kind === 'colorSets');
+    expect(sets).toBeTruthy();
+    expect(new Set(sets.sets)).toEqual(new Set(['UBG', 'BRG']));
+    expect(hints.filter((h) => h.kind === 'colorCount')).toHaveLength(0);
     expect(hints.filter((h) => h.kind === 'colorSet')).toHaveLength(0);
 
     const url = decodeURIComponent(buildScryfallSearchUrl(hints).url);
@@ -480,6 +482,52 @@ it('emits a negated exact-cost hint on a same-MV different-cost wrong line', () 
     expect(url).toContain('-c:r');
     expect(url).toContain('-c:w');
     expect(url).not.toContain('c=');
+  });
+
+  it('a five-colour partial count expands to the exact-set OR', () => {
+    // The compact at-least/at-most form for this case needs 21 nested
+    // conditions (Scryfall's limit is 20), so the exact-set OR is chosen.
+    const clause = hintToClause({ kind: 'colorCount', set: ['W', 'U', 'B', 'R', 'G'], count: 2 });
+    expect(clause).toContain('c:w c:u -c:b -c:r -c:g');
+    expect(clause).toContain('-c:w -c:u -c:b c:r c:g');
+    expect(clause.length).toBe(278);
+  });
+
+  it('a two-colour partial count uses the compact at-least/at-most form', () => {
+    expect(hintToClause({ kind: 'colorCount', set: ['W', 'U'], count: 1 })).toBe(
+      '(c:w or c:u) (-c:w or -c:u)',
+    );
+  });
+
+  it('a mixed colourless+colour count splits into two branches', () => {
+    const clause = hintToClause({ kind: 'colorCount', set: ['colorless', 'B'], count: 1 });
+    expect(clause).toContain('c:colorless');
+    expect(clause).toContain('-c:colorless');
+  });
+
+  it('folds two partial counts into one exact set-list', () => {
+    const target = makeCard({ colors: ['B', 'G', 'U'] });
+    const a = makeCard({ name: 'A', colors: ['W', 'U', 'B', 'R', 'G'] });
+    const b = makeCard({ name: 'B', colors: ['U', 'B', 'R'] });
+    const hints = gatherHints([guessEntry(a, target), guessEntry(b, target)]);
+    const sets = hints.find((h) => h.kind === 'colorSets');
+    expect(sets).toBeTruthy();
+    // Three colours, exactly two of U/B/R (the target BGU is one of the six).
+    expect(sets.sets).toEqual(['WUB', 'WUR', 'WBR', 'UBG', 'URG', 'BRG']);
+    expect(hints.filter((h) => h.kind === 'colorCount')).toHaveLength(0);
+  });
+
+  it('a no-match colour row stays per-colour (all absent)', () => {
+    const hints = gatherHints([
+      guessEntry(makeCard({ colors: ['R', 'W'] }), makeCard({ colors: ['U'] })),
+    ]);
+    expect(hints).toEqual(
+      expect.arrayContaining([
+        { kind: 'color', value: 'R', negated: true },
+        { kind: 'color', value: 'W', negated: true },
+      ]),
+    );
+    expect(hints.filter((h) => h.kind === 'colorCount')).toHaveLength(0);
   });
 
   it('coerces variable power/toughness hints instead of dropping them', () => {

@@ -20,8 +20,20 @@ against production. Point the app at a local mock instead:
    the API:
    `GET /api/daily/<date>` (a real card JSON) and `GET|POST /api/stats*`
    (canned aggregates), and logs every request line. `http://127.0.0.1:<port>/mock`
-   is a control page: pick one of six cards chosen to exercise different clues,
-   and it clears this origin's caches before loading the game.
+   is a control page: pick one of six presets, fetch any target and pick one of
+   its type-line words, keywords or oracle-text clues, or start a **random blind
+   game** (the server picks a random vintage-legal card and clue and does not
+   reveal them on the page; the game itself shows the clue). Every mode clears
+   this origin's caches before loading the game.
+   - The manual form's clue values are derived from the card: type-line words
+     (`supertype`/`type`/`subtype`), `card.keywords`, and oracle-text words /
+     numbers / p/t words / adjacent `{symbol}` runs. The server validates the
+     chosen value against the card; an invalid one is rejected rather than
+     serving a clue the hint query would contradict.
+   - The blind pick is a random `f:v not:reprint` card (retried on `A-`
+     Alchemy names), resolved to its oldest printing; the clue is a random
+     non-empty family, with broad oracle words filtered by a stoplist. The
+     server deliberately does not log the chosen card or clue.
    - The script fetches cards with the **same query the app uses**, `!"<name>"
      not:reprint` (i.e. the *oldest* printing), **not** `cards/named?exact=`:
      bare `named?exact` returns Scryfall's *newest* default printing, so the
@@ -409,8 +421,20 @@ Pitfalls that make this silently lie:
   `colorless` in place (`Elbrus` → `colorless // B`). A card with one colorless
   face and one colored face is therefore **both** `colorless` and that color,
   exactly as `c:colorless` and `c:b` both match it. `colorTokens()` feeds the
-  row, the hints and the match score, so all three agree; the hints emit
-  `c:colorless` / `-c:colorless` like any other color (never `c=`).
+  row, the hints and the match score, so all three agree.
+  The row reports **how many** of the guessed colours are on the target, not
+  which ones: `N = |colorTokens(guess) ∩ colorTokens(target)|`. A partial
+  overlap (`0 < N < |G|`) is a **count** row — the guessed chips carry no
+  per-colour verdict and the row says `N of |G| shared · which unknown` —
+  because `c:` is a contains-match, a single "yes" would confirm that colour
+  and let a five-colour first guess pin the target's exact set (the
+  Chromanticore cliff: five positive chips already say the answer is all of
+  WUBRG). The intersection is exactly the set a `c:`-contains row reveals.
+  `N = 0` stays as per-colour misses (none shared) and `N = |G|` as per-colour
+  matches (all shared); both are already implied by the count. A mixed-face
+  card (`colorless // B`) contributes both tokens, exactly as `c:colorless` and
+  `c:b` both match it. The hints emit `c:colorless` / `-c:colorless` like any
+  other colour (never `c=`).
 
 - Hints (`src/lib/game/hints.js`): `gatherHints()` distills every guess's feedback into a
   deduplicated minimal hint list; `buildScryfallSearchUrl()` turns it into a
@@ -429,11 +453,21 @@ Pitfalls that make this silently lie:
   **exception**: Scryfall's `t:`, `c:`, `kw:` and `o:` are all
   contains-matches with no exact operator, so negated hints for `type`, `colors`,
   `keywords` and `oracle` survive even after a fully-matched row. Colors never use the
-  exact-set `c=` operator: a fully matched colors row only proves the guessed
-  colors are a subset of the target's, so `c:` contains hints (positive and
-  negated) are used throughout, and a `//` face separator is never emitted as a
-  filter value. Same-direction date bounds fold down to the
-  tightest,and an exact date subsumes all date hints. The HintButton opens that URL, and
+  exact-set `c=` operator: the colours row is a **count** of what the guess
+  shares with the target, encoded as a `colorCount` hint (`{ set, count,
+  value: 'N:RW' }`). A partial count is an OR over the exact colour sets of
+  that size (a card's union over WUBRG is exactly one set), e.g. count 2 of
+  WUBRG is the ten two-colour groups; a 0/all count expands to per-colour
+  `-c:`/`c:` hints. The exact-set OR is chosen over the compact
+  at-least/at-most form when the latter would need more than 20 nested
+  conditions (a five-colour count 2 is 21 → the OR, 278 chars; small sets keep
+  the compact form, e.g. `WU` count 1 → `(c:w or c:u) (-c:w or -c:u)`).
+  `colorSets` folds several counts down to the surviving exact sets (the
+  intersection of the count constraints) in one clause. A `//` face separator
+  is never emitted as a filter value, and the colour group survives the length
+  clamp until every other clause is gone (see below), so a late-game prune
+  cannot silently drop the colour clue. Same-direction date bounds fold down to
+  the tightest, and an exact date subsumes all date hints. The HintButton opens that URL, and
   each used hint press marks its share row with 🔮 (`buildShareText` `hintsUsed`).
   The button is **enabled before the first guess**: the daily clue alone
   yields a valid query (`t:creature f:v not:reprint`), so there is something to
@@ -475,8 +509,10 @@ Pitfalls that make this silently lie:
     an over-budget query is pruned — **negated `o:`** clauses first (bulky and
     the least specific hint), longest first and only as many as needed, then
     the **longest** remaining clauses, never `f:v`/`not:reprint`, until it fits.
-    Because both the URL and the count go through the same clamp they still
-    search the identical set.
+    The colour group is pruned last (after every other clause), so a long
+    `colorCount` OR survives a late-game prune instead of losing the colour
+    clue. Because both the URL and the count go through the same clamp they
+    still search the identical set.
     `buildScryfallSearchUrl()` returns `{ url, truncated, dropped, warning }`
     and `GameBoard.svelte` renders `warning` ("Some longer clues were omitted…")
     directly under the Hint button (above the colored bar) when clauses were
@@ -584,6 +620,9 @@ Pitfalls that make this silently lie:
   a positive oracle hint is a whole rules clause, so treating the target's prose
   as a checklist would flag nearly every non-answer (`MISSING_KINDS`), whereas
   guessing a clause the target was shown not to contain is a real contradiction.
+  A partial colour count is a set fact, not a per-colour verdict, so it
+  contributes no conflict (only the 0/all counts expand to per-colour hints) —
+  a guess cannot be flagged for a count it cannot contradict.
   `GuessFeedback.svelte` draws the conflict on the exact value, not just the
   row: `consistency.js conflictTokens()` matches each hint per property
   (type/color/keyword/oracle/layout/rarity by name, mana by normalized cost,
@@ -598,8 +637,11 @@ Pitfalls that make this silently lie:
   prints `MV`), so the row shows *why* it broke the clue. No state uses a
   leading dot; the frame itself is the shape cue. The fills and frames live in
   `src/lib/styles/feedbackTokens.css`, shared with `FeedbackLegend`; that
-  legend sits under the guess list and names Match / Miss / Mistake / Clue,
-  with a hover `title` and a tap-to-read detail line. A directional
+  legend sits under the guess list and names Match / Miss / Mistake / Clue /
+  Count, with a hover `title` and a tap-to-read detail line. The Count state is
+  a **dotted** capsule (the frame is the count's cue): the guessed chips stay
+  neutral and the row prints `N of |G| shared · which unknown` at its right, so
+  the count reads as an aggregate rather than a per-colour yes/no. A directional
   release-date clue is a bound, not a value, so it only ever produces an
   `excluded` conflict (a guess on the wrong side of it); only an exact known
   date yields a chip. The row (a dashed rail and an amber label) and the
@@ -780,11 +822,13 @@ Feedback tokens are shaped, not just coloured: a matched value is a filled
 capsule with no visible frame, a miss is an empty capsule with a dashed outline
 (no strike-through), a clue value the guess lacks is a filled amber capsule with
 a dashed frame, and a value that broke an earlier clue is a filled amber capsule
-with a solid frame. No pill or chip carries a leading dot; the frame is
-the shape cue. The card header gives
+with a solid frame. A partial colours count is a **dotted** capsule with no
+per-colour fill: the row is an aggregate (`N of |G| shared · which unknown`)
+and the count itself carries the accent. No pill or chip carries a leading dot;
+the frame is the shape cue. The card header gives
 the name its own line, with the `mistake` / `challenger mistake` pills on a
 second line beneath it, and the offending row a dashed amber rail. A
-`FeedbackLegend` under the guess list repeats the four swatches with labels
+`FeedbackLegend` under the guess list repeats the five swatches with labels
 and tap details, so the key is on the board as well as in the help dialog.
 
 Theme colours live in four places that must stay in sync: the `theme-color` meta

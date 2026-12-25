@@ -576,6 +576,28 @@ function line(key, label, segments, extra = {}) {
 
 function colorLine(key, label, guessCard, targetCard) {
   const targetSet = new Set(colorTokens(targetCard));
+  const tokens = colorTokens(guessCard);
+  const total = tokens.length;
+  const shared = tokens.filter((c) => targetSet.has(c)).length;
+  const colorCount = { shared, total };
+
+  // A partial overlap is reported as a count, never per colour: the count is
+  // the only fact, and the row must not reveal which colours matched. The
+  // guessed tokens are the union of the card's faces (the same set `c:` and the
+  // hint query index), so the denominator is unambiguous.
+  if (shared > 0 && shared < total) {
+    return {
+      key,
+      label,
+      status: 'count',
+      correct: [],
+      wrong: [],
+      applicable: true,
+      segments: tokens.map((c) => ({ text: c, count: true })),
+      colorCount,
+    };
+  }
+
   const status = (c) => (targetSet.has(c) ? 'correct' : 'wrong');
   const faces = facesOf(guessCard);
   const cardColors = Array.isArray(guessCard?.colors) ? guessCard.colors : [];
@@ -587,11 +609,11 @@ function colorLine(key, label, guessCard, targetCard) {
   const faceSets = faces.map((f) => (Array.isArray(f?.colors) ? f.colors : cardColors));
   if (!anyExplicit) {
     const shown = cardColors.length > 0 ? cardColors : [COLORLESS];
-    return line(key, label, shown.map((c) => ({ text: c, status: status(c) })));
+    return line(key, label, shown.map((c) => ({ text: c, status: status(c) })), { colorCount });
   }
   // All faces colorless: one token, never `colorless // colorless`.
   if (faceSets.every((s) => s.length === 0)) {
-    return line(key, label, [{ text: COLORLESS, status: status(COLORLESS) }]);
+    return line(key, label, [{ text: COLORLESS, status: status(COLORLESS) }], { colorCount });
   }
   // Otherwise each face renders its own set, joined with `//`; a face with an
   // explicit empty set renders `colorless` in place (Elbrus → `colorless // B`).
@@ -599,7 +621,7 @@ function colorLine(key, label, guessCard, targetCard) {
     if (fc.length === 0) return [{ text: COLORLESS, status: status(COLORLESS) }];
     return fc.map((c) => ({ text: c, status: status(c) }));
   }));
-  return line(key, label, segments);
+  return line(key, label, segments, { colorCount });
 }
 
 function typeLine(key, label, guessCard, targetCard) {
