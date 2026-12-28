@@ -41,7 +41,21 @@ describe('findGuessConflicts — excluded (guess carries a ruled-out value)', ()
     // single card can break it (only a 0/all count expands to per-colour facts).
     expect(kindOf({ kind: 'colorCount', set: ['W', 'U'], count: 1 }, card({ colors: ['W'] }))).toBe(null);
     expect(kindOf({ kind: 'colorCount', set: ['W', 'U'], count: 1 }, card({ colors: ['B'] }))).toBe(null);
-    expect(kindOf({ kind: 'colorSets', sets: ['W', 'U'] }, card({ colors: ['B'] }))).toBe(null);
+  });
+
+  it('expands a folded colour set-list into the per-colour facts it implies', () => {
+    // Every survivor carries B and G and none carries W, so a guess with W has
+    // been shown an impossible colour. U and R are left open (some survivors
+    // have them, some do not), so a subset guess is never a contradiction.
+    const sets = ['UBG', 'BRG'];
+    expect(kindOf({ kind: 'colorSets', sets }, card({ colors: ['B', 'G', 'W'] }))).toBe('excluded');
+    expect(kindOf({ kind: 'colorSets', sets }, card({ colors: ['B', 'G', 'U'] }))).toBe(null);
+    expect(kindOf({ kind: 'colorSets', sets }, card({ colors: ['B', 'G'] }))).toBe(null);
+    // A colour every survivor carries is a value the guess is missing.
+    expect(kindOf({ kind: 'colorSets', sets }, card({ colors: ['B', 'U'] }))).toBe('missing');
+    // Two colours, one of which is B: only B is certain.
+    expect(kindOf({ kind: 'colorSets', sets: ['UB', 'UG', 'BG'] }, card({ colors: ['R'] }))).toBe('excluded');
+    expect(kindOf({ kind: 'colorSets', sets: ['UB', 'UG', 'BG'] }, card({ colors: ['U'] }))).toBe(null);
   });
 
   it('flags an excluded color and an excluded keyword', () => {
@@ -196,6 +210,22 @@ describe('analyzeGuesses / countMistakes', () => {
     expect(countMistakes([A])).toBe(0);
     expect(countMistakes([A, B])).toBe(1);
     expect(countMistakes([A, B, C])).toBe(2);
+  });
+
+  it('keeps flagging a colour a folded count already ruled out', () => {
+    // Reported game (target Yargle and Multani, B/G): Chromanticore (WUBRG)
+    // shows "2 of 5 shared" and Anim Pakal (R,W) shares none. Those clues fold
+    // into the set-list UB / UG / BG, which still rules red and white out, so a
+    // later red guess must stay a mistake while a green one does not.
+    const bg = card({ name: 'Yargle and Multani', oracle_id: 'yargle', colors: ['B', 'G'] });
+    const guessOf = (c) => ({ card: c, results: compareCards(c, bg) });
+    const settled = [
+      guessOf(card({ name: 'Chromanticore', oracle_id: 'g1', colors: ['W', 'U', 'B', 'R', 'G'] })),
+      guessOf(card({ name: 'Anim Pakal', oracle_id: 'g2', colors: ['R', 'W'] })),
+    ];
+    expect(gatherHints(settled).some((h) => h.kind === 'colorSets')).toBe(true);
+    expect(countMistakes([...settled, guessOf(card({ oracle_id: 'g3', colors: ['R'] }))])).toBe(1);
+    expect(countMistakes([...settled, guessOf(card({ oracle_id: 'g4', colors: ['G'] }))])).toBe(0);
   });
 
   it('never flags the winning guess (it satisfies every earlier clue)', () => {

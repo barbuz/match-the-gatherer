@@ -462,8 +462,14 @@ Pitfalls that make this silently lie:
   at-least/at-most form when the latter would need more than 20 nested
   conditions (a five-colour count 2 is 21 → the OR, 278 chars; small sets keep
   the compact form, e.g. `WU` count 1 → `(c:w or c:u) (-c:w or -c:u)`).
-  `colorSets` folds several counts down to the surviving exact sets (the
-  intersection of the count constraints) in one clause. A `//` face separator
+  `colorSets` folds the colour clues into the surviving exact sets (the
+  intersection of every count and per-colour verdict) in one clause: a second
+  count cannot stand beside the first inside the 20-condition budget, and the
+  per-colour verdicts a later guess adds trim the count's branches instead of
+  sitting beside them — a five-colour count 2 followed by `-c:r -c:w` keeps the
+  three sets with neither red nor white. A lone count keeps its compact form
+  unless the trimmed set-list is genuinely shorter (small guesses).
+  A `//` face separator
   is never emitted as a filter value, and the colour group survives the length
   clamp until every other clause is gone (see below), so a late-game prune
   cannot silently drop the colour clue. Same-direction date bounds fold down to
@@ -622,7 +628,12 @@ Pitfalls that make this silently lie:
   guessing a clause the target was shown not to contain is a real contradiction.
   A partial colour count is a set fact, not a per-colour verdict, so it
   contributes no conflict (only the 0/all counts expand to per-colour hints) —
-  a guess cannot be flagged for a count it cannot contradict.
+  a guess cannot be flagged for a count it cannot contradict. Once the colour
+  clues fold into a `colorSets` list, `findGuessConflicts()` expands it back
+  into the per-colour verdicts every surviving set agrees on (a colour all of
+  them carry is *missing* from a guess that lacks it, one none carries is
+  *excluded*), so folding the hint does not cost the mistake check the facts it
+  already had.
   `GuessFeedback.svelte` draws the conflict on the exact value, not just the
   row: `consistency.js conflictTokens()` matches each hint per property
   (type/color/keyword/oracle/layout/rarity by name, mana by normalized cost,

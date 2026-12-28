@@ -96,6 +96,42 @@ function compactColorCount(colors, count) {
   return nested <= 20 ? { clause: parts.join(' '), nested } : null;
 }
 
+/** Five-colour sets still possible after applying every colour clue. */
+function colorSurvivors(clues) {
+  let survivors = allColorSets();
+  for (const hint of clues) {
+    if (hint.kind === 'color') {
+      const c = String(hint.value).toUpperCase();
+      survivors = survivors.filter((s) => (hint.negated ? !s.includes(c) : s.includes(c)));
+    } else {
+      const set = new Set((hint.set ?? []).map((t) => String(t).toUpperCase()));
+      survivors = survivors.filter(
+        (s) => [...set].filter((c) => s.includes(c)).length === hint.count,
+      );
+    }
+  }
+  return survivors;
+}
+
+/**
+ * Per-colour facts a folded `colorSets` hint implies: a colour every survivor
+ * carries is known present, one no survivor carries is known absent, and one
+ * only some carry stays unknown. They are the per-colour verdicts the fold was
+ * built from, so the mistake check can keep using them after the colour clues
+ * collapse into one set-list.
+ */
+export function colorSetVerdicts(sets) {
+  const list = (sets ?? []).filter((s) => typeof s === 'string');
+  if (list.length === 0) return [];
+  const out = [];
+  for (const c of COLOR_ORDER) {
+    const withColour = list.filter((s) => s.includes(c)).length;
+    if (withColour === 0) out.push({ kind: 'color', value: c, negated: true });
+    else if (withColour === list.length) out.push({ kind: 'color', value: c, negated: false });
+  }
+  return out;
+}
+
 /** Exact-set OR over the possible five-colour target sets, if it fits. */
 function exactColorCount(colors, count) {
   const sets = colorSetsForCount(colors, count);
@@ -341,39 +377,40 @@ export function gatherHints(guesses, baseHints = []) {
     }
   }
 
-  // Each partial colour count is a nested group, and Scryfall allows at most
-  // 20 nested conditions per query. With two or more counts, fold every
-  // five-colour constraint into one exact set-list (at most 16 sets after any
-  // one count). Mixed colourless+colour counts are rare; when more than one
-  // count is present they are dropped from the fold, which only broadens the
-  // query — the answer is never excluded.
+  // Colour clues collapse into one exact set-list when that is the only way to
+  // stay inside Scryfall's 20-nested-condition budget (two partial counts) or
+  // when it says the same thing in fewer characters. Folding also trims the
+  // count's branches with the per-colour verdicts later guesses add — a
+  // five-colour count of 2 followed by `-c:r -c:w` keeps only the three sets
+  // with neither red nor white. Mixed colourless+colour counts and the
+  // `colorless` token cannot be modelled as a five-colour set, so they stay
+  // their own clauses (dropping them only broadens the query — the answer is
+  // never excluded).
   const colorCounts = hints.filter((h) => h.kind === 'colorCount');
+  const colorVerdicts = hints.filter(
+    (h) => h.kind === 'color' && String(h.value).toLowerCase() !== 'colorless',
+  );
+  const setCounts = colorCounts.filter(
+    (h) => !(h.set ?? []).some((t) => String(t).toLowerCase() === 'colorless'),
+  );
+  // A lone count already has a compact form (`(c:w or c:u) (-c:w or -c:u)`,
+  // which beats the set-list for small guesses), so it is only replaced when
+  // the trimmed list is genuinely shorter.
+  const replaced = [...setCounts, ...colorVerdicts];
+  const survivors = setCounts.length > 0 ? colorSurvivors(replaced) : [];
+  const setList = survivors.length > 0 ? colorSetsClause(survivors) : null;
+  const foldColours =
+    setList != null &&
+    (setCounts.length >= 2 ||
+      setList.length < replaced.map((h) => hintToClause(h) ?? '').join(' ').length);
   if (colorCounts.length >= 2) {
-    const usable = colorCounts.filter(
-      (h) => !(h.set ?? []).some((t) => String(t).toLowerCase() === 'colorless'),
-    );
-    hints = hints.filter((h) => h.kind !== 'colorCount' || usable.includes(h));
-    if (usable.length >= 2) {
-      let survivors = allColorSets();
-      for (const h of hints) {
-        if (h.kind === 'color' && String(h.value).toLowerCase() === 'colorless') continue;
-        if (h.kind === 'color') {
-          const c = String(h.value).toUpperCase();
-          survivors = survivors.filter((s) => (h.negated ? !s.includes(c) : s.includes(c)));
-        } else if (h.kind === 'colorCount') {
-          const set = new Set((h.set ?? []).map((t) => String(t).toUpperCase()));
-          survivors = survivors.filter(
-            (s) => [...set].filter((c) => s.includes(c)).length === h.count,
-          );
-        }
-      }
-      if (survivors.length > 0) {
-        hints = hints.filter(
-          (h) => h.kind !== 'colorCount' && !(h.kind === 'color' && String(h.value).toLowerCase() !== 'colorless'),
-        );
-        hints.push({ kind: 'colorSets', value: survivors.join('|'), sets: survivors });
-      }
-    }
+    // Two count groups would exceed the nested-condition budget, so a count the
+    // set-list cannot hold is dropped rather than left to break the query.
+    hints = hints.filter((h) => !colorCounts.includes(h) || setCounts.includes(h));
+  }
+  if (foldColours) {
+    hints = hints.filter((h) => !replaced.includes(h));
+    hints.push({ kind: 'colorSets', value: survivors.join('|'), sets: survivors });
   }
 
   // A pinned scalar (exact mana cost / mana value / power / toughness /
