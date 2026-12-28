@@ -505,6 +505,61 @@ it('emits a negated exact-cost hint on a same-MV different-cost wrong line', () 
     expect(clause).toContain('-c:colorless');
   });
 
+  it('trims a colour count with the per-colour verdicts later guesses add', () => {
+    // Reported game (target Yargle and Multani, B/G): Chromanticore (WUBRG)
+    // shares 2 of 5, fixing "exactly two colours"; Anim Pakal (R,W) shares none,
+    // ruling red and white out. The count's ten two-colour branches trim to the
+    // three without either colour, instead of the untrimmed OR plus negations.
+    const target = makeCard({ name: 'Yargle and Multani', colors: ['B', 'G'] });
+    const entries = [
+      makeCard({ name: 'Chromanticore', colors: ['W', 'U', 'B', 'R', 'G'] }),
+      makeCard({ name: 'Anim Pakal', colors: ['R', 'W'] }),
+    ].map((c) => guessEntry(c, target));
+    const hints = gatherHints(entries);
+
+    const sets = hints.find((h) => h.kind === 'colorSets');
+    expect(sets.sets).toEqual(['UB', 'UG', 'BG']);
+    expect(hints.filter((h) => h.kind === 'colorCount')).toHaveLength(0);
+    expect(hints.filter((h) => h.kind === 'color')).toHaveLength(0);
+
+    const query = buildScryfallQuery(hints);
+    expect(query).toContain(
+      '((-c:w c:u c:b -c:r -c:g) or (-c:w c:u -c:b -c:r c:g) or (-c:w -c:u c:b -c:r c:g))',
+    );
+    expect(query).not.toContain('(c:w c:u -c:b -c:r -c:g)'); // a red/white branch
+  });
+
+  it("keeps a lone count's compact form when it beats the trimmed set-list", () => {
+    // "Exactly one of W/U" plus a later `-c:b` still leaves eight colour sets;
+    // the compact at-least/at-most form is far shorter, so the count stays.
+    const target = makeCard({ colors: ['W'] });
+    const hints = gatherHints([
+      guessEntry(makeCard({ colors: ['W', 'U'] }), target),
+      guessEntry(makeCard({ colors: ['B'] }), target),
+    ]);
+    expect(hints.find((h) => h.kind === 'colorCount')).toMatchObject({ set: ['W', 'U'], count: 1 });
+    expect(hints.some((h) => h.kind === 'colorSets')).toBe(false);
+    expect(buildScryfallQuery(hints)).toContain('(c:w or c:u) (-c:w or -c:u)');
+  });
+
+  it('leaves a mixed colourless+colour count as its own clause', () => {
+    // Guessed colourless // B against a colourless target: one of the two is
+    // present, which a five-colour set cannot express.
+    const target = makeCard({ colors: [] });
+    const guess = makeCard({
+      layout: 'modal_dfc',
+      colors: ['B'],
+      card_faces: [
+        { name: 'A', type_line: 'Artifact', colors: [], oracle_text: '' },
+        { name: 'B', type_line: 'Creature', colors: ['B'], oracle_text: '' },
+      ],
+    });
+    const hints = gatherHints([guessEntry(guess, target)]);
+    expect(hints.filter((h) => h.kind === 'colorCount')).toEqual([
+      { kind: 'colorCount', set: ['colorless', 'B'], count: 1, value: '1:Bcolorless' },
+    ]);
+  });
+
   it('folds two partial counts into one exact set-list', () => {
     const target = makeCard({ colors: ['B', 'G', 'U'] });
     const a = makeCard({ name: 'A', colors: ['W', 'U', 'B', 'R', 'G'] });

@@ -31,7 +31,7 @@ import {
   statValue,
   NO_MANA_COST,
 } from './comparison.js';
-import { gatherHints } from './hints.js';
+import { gatherHints, colorSetVerdicts } from './hints.js';
 
 /**
  * Kinds a guess can be flagged for *lacking* a known target value. Oracle text
@@ -204,13 +204,19 @@ export function findGuessConflicts(card, hints) {
   const conflicts = [];
   const seen = new Set();
   for (const hint of hints ?? []) {
-    const kind = conflictKindFor(card, hint);
-    if (!kind) continue;
-    const row = rowForHint(hint);
-    const key = `${kind}|${row}|${lower(hint.value)}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    conflicts.push({ kind, row, hint });
+    // A folded colour set-list is a disjunction of exact sets; expand it to the
+    // per-colour facts it implies so the ordinary colour checks (and their
+    // token marking) apply. A colour the list leaves open yields no conflict.
+    const clues = hint?.kind === 'colorSets' ? colorSetVerdicts(hint.sets) : [hint];
+    for (const clue of clues) {
+      const kind = conflictKindFor(card, clue);
+      if (!kind) continue;
+      const row = rowForHint(clue);
+      const key = `${kind}|${row}|${lower(clue.value)}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      conflicts.push({ kind, row, hint: clue });
+    }
   }
   return conflicts;
 }
